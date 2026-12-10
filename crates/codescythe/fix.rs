@@ -8,7 +8,8 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Analysis, CodescytheConfig, SymbolIssue, analyze::ignored_unresolved_patterns_for_file,
+    Analysis, CodescytheConfig, SymbolIssue,
+    analyze::{ExportEdit, ignored_unresolved_patterns_for_file},
 };
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -118,7 +119,18 @@ fn removal_ranges<'a>(
         if start >= end || end > source.len() {
             continue;
         }
-        ranges.insert(expand_to_full_lines(source, start, end));
+        match issue.edit {
+            ExportEdit::RemoveStatement => {
+                ranges.insert(expand_to_full_lines(source, start, end));
+            }
+            ExportEdit::RemoveKeyword => {
+                ranges.insert((start, end));
+            }
+            ExportEdit::RemoveSpecifier => {
+                ranges.insert(expand_to_list_separator(source, start, end));
+            }
+            ExportEdit::Skip => {}
+        }
     }
 
     let mut merged = Vec::<(usize, usize)>::new();
@@ -131,6 +143,22 @@ fn removal_ranges<'a>(
         }
     }
     merged
+}
+
+/// Extends a specifier range over its trailing comma and whitespace, or over the
+/// preceding comma when it is the last specifier in the list.
+fn expand_to_list_separator(source: &str, start: usize, end: usize) -> (usize, usize) {
+    let after = &source[end..];
+    let trimmed = after.trim_start();
+    if let Some(rest) = trimmed.strip_prefix(',') {
+        let next = rest.len() - rest.trim_start().len();
+        return (start, end + (after.len() - trimmed.len()) + 1 + next);
+    }
+    let before = source[..start].trim_end();
+    match before.strip_suffix(',') {
+        Some(prefix) => (prefix.len(), end),
+        None => (start, end),
+    }
 }
 
 fn expand_to_full_lines(source: &str, start: usize, end: usize) -> (usize, usize) {
@@ -148,7 +176,7 @@ fn _assert_sorted_map_send_sync(_: &BTreeMap<String, BTreeMap<String, SymbolIssu
 mod tests {
     use std::{collections::BTreeMap, fs};
 
-    use crate::analyze::ExportKind;
+    use crate::analyze::{ExportEdit, ExportKind};
     use crate::{
         Analysis, CodescytheConfig, FileIssue, IgnoredUnresolvedImportSample,
         IgnoredUnresolvedImportsByPattern, Issues, SymbolIssue, UnresolvedImportsConfig,
@@ -193,6 +221,56 @@ mod tests {
     }
 
     #[test]
+    fn unexports_declarations_the_file_still_uses() {
+        let tempdir = tempfile::tempdir().unwrap();
+        let cwd = tempdir.path();
+        fs::write(
+            cwd.join("codescythe.json"),
+            r#"{
+              "entry": ["src/main.ts"],
+              "project": ["src/**/*.ts"],
+              "ignoreExportsUsedInFile": false
+            }"#,
+        )
+        .unwrap();
+        fs::create_dir(cwd.join("src")).unwrap();
+        fs::write(
+            cwd.join("src/main.ts"),
+            "import { used, listed } from './lib';\nconsole.log(used, listed);\n",
+        )
+        .unwrap();
+        fs::write(
+            cwd.join("src/lib.ts"),
+            concat!(
+                "export const helper = 1;\n",
+                "export function render() { return helper; }\n",
+                "export const used = render();\n",
+                "export const pairA = 1, pairB = pairA;\n",
+                "const listed = 1;\n",
+                "const unlisted = listed;\n",
+                "export { listed, unlisted };\n",
+                "export const dead = 2;\n",
+            ),
+        )
+        .unwrap();
+
+        run_and_fix(cwd, None).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(cwd.join("src/lib.ts")).unwrap(),
+            concat!(
+                "const helper = 1;\n",
+                "function render() { return helper; }\n",
+                "export const used = render();\n",
+                "const pairA = 1, pairB = pairA;\n",
+                "const listed = 1;\n",
+                "const unlisted = listed;\n",
+                "export { listed };\n",
+            ),
+        );
+    }
+
+    #[test]
     fn skips_export_edits_for_removed_files() {
         let tempdir = tempfile::tempdir().unwrap();
         let cwd = tempdir.path();
@@ -216,6 +294,7 @@ mod tests {
                 col: 14,
                 explanation: None,
                 span: (0, 23),
+                edit: ExportEdit::RemoveStatement,
             },
         );
         let mut exports = BTreeMap::new();
@@ -389,6 +468,7 @@ mod tests {
                 col: 14,
                 explanation: None,
                 span: (0, 27),
+                edit: ExportEdit::RemoveStatement,
             },
         );
         let mut exports = BTreeMap::new();
