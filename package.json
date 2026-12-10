@@ -27,12 +27,14 @@
     "deploy:docs": "bazel run //docs:deploy"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^24.12.4",
     "benchmark": "^2.1.4",
     "knip": "^6.12.2",
     "lefthook": "^2.1.8",
     "mocha": "^11.0.0",
     "open-props": "^1.7.23",
+    "playwright-core": "1.63.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },

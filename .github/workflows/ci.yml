@@ -64,6 +64,12 @@ jobs:
         key: codescythe-${{ runner.os }}-functional-oss-8-5-0-${{ github.run_id }}-${{
           github.run_attempt }}
         restore-keys: codescythe-${{ runner.os }}-functional-oss-8-5-0-
+    - name: Allow user namespaces on the disposable runner
+      run: |
+        if [[ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        fi
+      shell: bash
     - name: Run checks
       run: bash .github/ci/run.sh functional
       shell: bash

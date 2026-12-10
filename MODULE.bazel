@@ -6,20 +6,21 @@ module(
 
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_shell", version = "0.8.0")
-bazel_dep(name = "rules_cc", version = "0.2.18")
+bazel_dep(name = "rules_cc", version = "0.2.22")
 
-bazel_dep(name = "rules_go", version = "0.60.0")
-bazel_dep(name = "gazelle", version = "0.51.0")
+bazel_dep(name = "rules_go", version = "0.62.0")
+bazel_dep(name = "gazelle", version = "0.51.3")
 bazel_dep(name = "gazelle_ts", version = "0.4.18")
 
-bazel_dep(name = "aspect_rules_js", version = "3.1.1")
-bazel_dep(name = "aspect_rules_ts", version = "3.8.8")
+bazel_dep(name = "aspect_rules_js", version = "3.4.1")
+bazel_dep(name = "aspect_rules_ts", version = "3.10.1")
 bazel_dep(name = "rules_nodejs", version = "6.7.4")
 bazel_dep(name = "aspect_bazel_lib", version = "2.22.5")
 
 bazel_dep(name = "rules_rs", version = "0.0.73")
-bazel_dep(name = "llvm", version = "0.8.0")
+bazel_dep(name = "llvm", version = "0.8.19")
 bazel_dep(name = "with_cfg.bzl", version = "0.14.6")
+bazel_dep(name = "rules_web_e2e", version = "3.11.0", dev_dependency = True)
 
 benchmark_fixture_build_file = """
 package(default_visibility = ["//visibility:public"])
@@ -98,6 +99,13 @@ use_repo(pnpm, "pnpm")
 rules_ts_ext = use_extension("@aspect_rules_ts//ts:extensions.bzl", "ext", dev_dependency = True)
 rules_ts_ext.deps()
 use_repo(rules_ts_ext, "npm_typescript")
+
+browsers = use_extension("@rules_web_e2e//playwright:extensions.bzl", "browser_presets", dev_dependency = True)
+browsers.linux_amd64(
+    name = "web_browser",
+    release = "20260921",
+)
+use_repo(browsers, "web_browser")
 
 llvm_toolchain = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
 use_repo(llvm_toolchain, "llvm_toolchains")
