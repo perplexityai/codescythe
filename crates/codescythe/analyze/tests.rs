@@ -759,6 +759,72 @@ fn type_imports_in_tests_mark_test_only_types_unused() {
 }
 
 #[test]
+fn ignore_exports_used_in_file_can_target_type_exports_only() {
+    let analysis = analyze_inline_project_with_config(
+        r#"{
+              "entry": "src/entry.ts",
+              "project": "src/**/*.ts",
+              "ignoreExportsUsedInFile": { "type": true }
+            }"#,
+        &[
+            (
+                "src/entry.ts",
+                "import { useThing } from './lib';\nconsole.log(useThing({ delay: 1 }));\n",
+            ),
+            (
+                "src/lib.ts",
+                concat!(
+                    "export interface Options { delay: number }\n",
+                    "interface ListedOptions { delay: number }\n",
+                    "export { ListedOptions };\n",
+                    "export const DEFAULT_DELAY = 1;\n",
+                    "const helper = (options: ListedOptions) => options.delay;\n",
+                    "export { helper };\n",
+                    "export function useThing(options: Options) {\n",
+                    "  return helper(options) + DEFAULT_DELAY;\n",
+                    "}\n",
+                ),
+            ),
+        ],
+    );
+
+    assert_no_unused_export(&analysis, "src/lib.ts", "Options");
+    assert_no_unused_export(&analysis, "src/lib.ts", "ListedOptions");
+    assert_unused_export(&analysis, "src/lib.ts", "DEFAULT_DELAY");
+    assert_unused_export(&analysis, "src/lib.ts", "helper");
+}
+
+#[test]
+fn ignore_exports_used_in_file_keeps_merged_value_and_type_declarations_as_values() {
+    let analysis = analyze_inline_project_with_config(
+        r#"{
+              "entry": "src/entry.ts",
+              "project": "src/**/*.ts",
+              "ignoreExportsUsedInFile": { "type": true }
+            }"#,
+        &[
+            (
+                "src/entry.ts",
+                "import { read } from './lib';\nconsole.log(read());\n",
+            ),
+            (
+                "src/lib.ts",
+                concat!(
+                    "const Mode = { fast: 'fast' } as const;\n",
+                    "type Mode = (typeof Mode)[keyof typeof Mode];\n",
+                    "export { Mode };\n",
+                    "export function read(): Mode {\n",
+                    "  return Mode.fast;\n",
+                    "}\n",
+                ),
+            ),
+        ],
+    );
+
+    assert_unused_export(&analysis, "src/lib.ts", "Mode");
+}
+
+#[test]
 fn propagates_used_export_through_already_reached_barrel() {
     let analysis = analyze_inline_project(&[
         ("src/entry.ts", "import './form';\nimport './feature';\n"),

@@ -16,8 +16,8 @@ pub use analyze::{
     source_alias_ignore_warnings_for_config,
 };
 pub use config::{
-    CodescytheConfig, LoadedConfig, UnresolvedImportsConfig, UnresolvedImportsMode, load_config,
-    load_config_with_metadata,
+    CodescytheConfig, IgnoreExportsUsedInFile, IgnoreExportsUsedInFileByKind, LoadedConfig,
+    UnresolvedImportsConfig, UnresolvedImportsMode, load_config, load_config_with_metadata,
 };
 pub use fix::{FixResult, apply_fixes, apply_fixes_with_options};
 

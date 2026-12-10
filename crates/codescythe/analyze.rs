@@ -930,7 +930,8 @@ pub fn analyze_path(
             .iter()
             .filter(|(name, export)| {
                 let used_by_import = used.is_some_and(|exports| exports.contains(*name));
-                let used_in_file = config.ignore_exports_used_in_file && is_referenced(export);
+                let used_in_file = config.ignore_exports_used_in_file.applies_to(export.kind)
+                    && is_referenced(export);
                 !used_by_import && !used_in_file
             })
             .map(|(name, _)| name.as_str())

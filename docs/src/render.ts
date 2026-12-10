@@ -1049,10 +1049,10 @@ const pages: Page[] = [
             {
               field: 'ignoreExportsUsedInFile',
               purpose: 'Local export usage',
-              type: 'boolean',
+              type: 'boolean | { type?: boolean, value?: boolean }',
               values: 'Default: false.',
-              notes: 'Suppresses exported symbols that are referenced inside their declaring file. Use sparingly for modules with deliberate local export patterns.',
-              example: `"ignoreExportsUsedInFile": true`,
+              notes: 'Suppresses exported symbols that are referenced inside their declaring file. The object form limits this to type or value exports, so library helper types can stay exported while runtime exports are still pruned.',
+              example: `"ignoreExportsUsedInFile": { "type": true }`,
             },
           ],
         }),

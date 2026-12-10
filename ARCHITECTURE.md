@@ -418,8 +418,12 @@ An export is reported under `issues.exports` when:
 
 - The file is eligible for export reporting.
 - The export name is absent from that file's `used_exports` set.
-- `ignoreExportsUsedInFile` is false, or the export's local declaration name is
-  not referenced inside the declaring file.
+- `ignoreExportsUsedInFile` does not apply to the export's kind, or the
+  export's local declaration name is not referenced inside the declaring file.
+  The boolean form applies to every kind; the object form applies only to the
+  kinds set to true (`type` or `value`). A local `export { Name }` specifier
+  takes the kind of its declaration, and a name declared as both a type and a
+  value stays a value.
 
 Entry-file exports are skipped unless `includeEntryExports` is true.
 `@internal` exports used from tests are present in `used_exports`, and verbose
