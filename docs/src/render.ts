@@ -74,6 +74,7 @@ function resolveBuildPaths(options: BuildOptions = {}): BuildPaths {
 
 const primaryNav: NavItem[] = [
   { href: './getting-started/', label: 'Docs' },
+  { href: './performance/', label: 'Performance' },
 ];
 
 const homeCards: DocLink[] = [
@@ -229,140 +230,466 @@ function InlineLink({ href, children }: { href: string; children: React.ReactNod
   return h('a', { href, className: 'inline-link' }, children);
 }
 
-function HeroConsole() {
+function HeroBlade() {
   return h(
     'div',
-    { className: 'terminal-window hero-terminal', 'aria-hidden': 'true' },
-    h('div', { className: 'window-bar' }, h('span'), h('span'), h('span')),
+    { className: 'hero-blade', 'aria-hidden': 'true' },
     h(
-      'pre',
-      null,
+      'div',
+      { className: 'hero-blade-inner' },
       h(
-        'code',
-        null,
-        `$ codescythe --fix --json
-{
-  "removedFiles": ["src/legacy/dead-view.ts"],
-  "removedExports": 18,
-  "unresolved": []
-}`,
+        'svg',
+        { viewBox: '0 0 600 900', preserveAspectRatio: 'none', fill: 'none' },
+        h('path', {
+          d: 'M140 0 L600 0 L600 900 L180 900 C60 660 40 310 140 0 Z',
+          fill: '#d92b21',
+        }),
       ),
     ),
   );
 }
 
+function FooterMark() {
+  return h(
+    'div',
+    { className: 'footer-mark', 'aria-hidden': 'true' },
+    h(
+      'svg',
+      { viewBox: '0 0 1200 220', fill: 'none', role: 'presentation' },
+      // Geometric block construction: 10 chamfered blocks spelling C O D E S C Y T H E
+      h('path', { d: 'M0 24 L94 24 L112 42 L112 220 L0 220 Z', fill: '#d92b21' }),
+      h('text', { x: 56, y: 158, textAnchor: 'middle', fill: '#ffffff', fontSize: 96, fontWeight: 500, fontFamily: 'Stack Sans Headline, Helvetica Neue, Arial, sans-serif' }, 'C'),
+      h('path', { d: 'M118 52 L214 52 L232 70 L232 220 L118 220 Z', fill: '#1a1a1a' }),
+      h('text', { x: 175, y: 162, textAnchor: 'middle', fill: '#ffffff', fontSize: 92, fontWeight: 300, fontFamily: 'Stack Sans Headline, Helvetica Neue, Arial, sans-serif' }, 'O'),
+      h('path', { d: 'M238 14 L334 14 L352 32 L352 220 L238 220 Z', fill: '#262626' }),
+      h('text', { x: 295, y: 156, textAnchor: 'middle', fill: '#ffffff', fontSize: 96, fontWeight: 300, fontFamily: 'Stack Sans Headline, Helvetica Neue, Arial, sans-serif' }, 'D'),
+      h('path', { d: 'M358 68 L454 68 L472 86 L472 220 L358 220 Z', fill: '#1a1a1a' }),
+      h('text', { x: 415, y: 168, textAnchor: 'middle', fill: '#ffffff', fontSize: 88, fontWeight: 300, fontFamily: 'Stack Sans Headline, Helvetica Neue, Arial, sans-serif' }, 'E'),
+      h('path', { d: 'M478 0 L584 0 L602 18 L602 220 L478 220 Z', fill: '#d92b21' }),
+      h('text', { x: 540, y: 154, textAnchor: 'middle', fill: '#ffffff', fontSize: 102, fontWeight: 500, fontFamily: 'Stack Sans Headline, Helvetica Neue, Arial, sans-serif' }, 'S'),
+      h('path', { d: 'M608 46 L704 46 L722 64 L722 220 L608 220 Z', fill: '#262626' }),
+      h('text', { x: 665, y: 162, textAnchor: 'middle', fill: '#ffffff', fontSize: 92, fontWeight: 300, fontFamily: 'Stack Sans Headline, Helvetica Neue, Arial, sans-serif' }, 'C'),
+      h('path', { d: 'M728 74 L824 74 L842 92 L842 220 L728 220 Z', fill: '#1a1a1a' }),
+      h('text', { x: 785, y: 168, textAnchor: 'middle', fill: '#ffffff', fontSize: 88, fontWeight: 300, fontFamily: 'Stack Sans Headline, Helvetica Neue, Arial, sans-serif' }, 'Y'),
+      h('path', { d: 'M848 28 L944 28 L962 46 L962 220 L848 220 Z', fill: '#262626' }),
+      h('text', { x: 905, y: 158, textAnchor: 'middle', fill: '#ffffff', fontSize: 94, fontWeight: 300, fontFamily: 'Stack Sans Headline, Helvetica Neue, Arial, sans-serif' }, 'T'),
+      h('path', { d: 'M968 56 L1064 56 L1082 74 L1082 220 L968 220 Z', fill: '#1a1a1a' }),
+      h('text', { x: 1025, y: 164, textAnchor: 'middle', fill: '#ffffff', fontSize: 90, fontWeight: 300, fontFamily: 'Stack Sans Headline, Helvetica Neue, Arial, sans-serif' }, 'H'),
+      h('path', { d: 'M1088 18 L1182 18 L1200 36 L1200 220 L1088 220 Z', fill: '#262626' }),
+      h('text', { x: 1144, y: 156, textAnchor: 'middle', fill: '#ffffff', fontSize: 94, fontWeight: 300, fontFamily: 'Stack Sans Headline, Helvetica Neue, Arial, sans-serif' }, 'E'),
+    ),
+  );
+}
+
 function HomePage() {
+  const specimens = [
+    {
+      href: './getting-started/',
+      title: 'Getting Started',
+      fact: 'Install via npm, run read-only JSON, apply deterministic fixes.',
+      tone: 'tone-paper',
+      wide: false,
+      fragment: h(
+        'div',
+        { className: 'ui-fragment', 'data-ui': 'true' },
+        h('div', { className: 'ui-fragment-bar' }, h('span', null, 'codescythe --fix --json'), h('span', { className: 'ui-fragment-tag' }, 'exit 0')),
+        h(
+          'div',
+          { className: 'ui-fragment-body' },
+          h(
+            'pre',
+            null,
+            h(
+              'code',
+              null,
+              `{
+  "removedFiles": [
+    "src/legacy/dead-view.ts"
+  ],
+  "removedExports": 18,
+  "unresolved": []
+}`,
+            ),
+          ),
+        ),
+      ),
+    },
+    {
+      href: './queries/',
+      title: 'Dependency Queries',
+      fact: 'Trace somepath and allpaths edges as text, JSON, Mermaid, or SVG.',
+      tone: 'tone-dark',
+      wide: false,
+      fragment: h(
+        'div',
+        { className: 'ui-fragment', 'data-ui': 'true' },
+        h('div', { className: 'ui-fragment-bar' }, h('span', null, 'codescythe query somepath --format svg'), h('span', { className: 'ui-fragment-tag' }, '4 hops')),
+        h(
+          'div',
+          { className: 'ui-fragment-body' },
+          h('img', {
+            className: 'ui-fragment-img',
+            src: './assets/query/runfiles-alias-somepath.svg',
+            alt: 'Dependency path graph generated by codescythe query somepath',
+            width: 560,
+            height: 220,
+          }),
+        ),
+      ),
+    },
+    {
+      href: './configuration/',
+      title: 'Configuration',
+      fact: 'Declare entry files, project globs, aliases, test patterns, and ignores.',
+      tone: 'tone-accent',
+      wide: false,
+      fragment: h(
+        'div',
+        { className: 'ui-fragment', 'data-ui': 'true' },
+        h('div', { className: 'ui-fragment-bar' }, h('span', null, 'codescythe.jsonc'), h('span', { className: 'ui-fragment-tag' }, 'schema')),
+        h(
+          'div',
+          { className: 'ui-fragment-body' },
+          h(
+            'pre',
+            null,
+            h(
+              'code',
+              null,
+              `{
+  "entry": ["src/index.ts"],
+  "project": ["src/**/*.{ts,tsx}"],
+  "ignore": ["src/generated/**"]
+}`,
+            ),
+          ),
+        ),
+      ),
+    },
+    {
+      href: './features/',
+      title: 'Features',
+      fact: 'Inspect export reachability with explain-export before touching a file.',
+      tone: 'tone-paper',
+      wide: false,
+      fragment: h(
+        'div',
+        { className: 'ui-fragment', 'data-ui': 'true' },
+        h('div', { className: 'ui-fragment-bar' }, h('span', null, '--explain-export'), h('span', { className: 'ui-fragment-tag' }, 'unused')),
+        h(
+          'div',
+          { className: 'ui-fragment-body' },
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'symbol'), h('span', { className: 'ui-kv-val' }, 'legacyExport')),
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'reachableImporters'), h('span', { className: 'ui-kv-val' }, '0')),
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'importersSkipped'), h('span', { className: 'ui-kv-val' }, '2 test leaves')),
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'decision'), h('span', { className: 'ui-kv-val is-cut' }, 'safe to cut')),
+        ),
+      ),
+    },
+    {
+      href: './reports/',
+      title: 'Reports',
+      fact: 'Machine-readable JSON reports built for CI diffing and automated triage.',
+      tone: 'tone-dark',
+      wide: false,
+      fragment: h(
+        'div',
+        { className: 'ui-fragment', 'data-ui': 'true' },
+        h('div', { className: 'ui-fragment-bar' }, h('span', null, 'analyzer report'), h('span', { className: 'ui-fragment-tag' }, 'json')),
+        h(
+          'div',
+          { className: 'ui-fragment-body' },
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'matchedFiles'), h('span', { className: 'ui-kv-val' }, '9,398')),
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'unusedFiles'), h('span', { className: 'ui-kv-val is-cut' }, '14')),
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'unusedExports'), h('span', { className: 'ui-kv-val is-cut' }, '63')),
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'unresolved'), h('span', { className: 'ui-kv-val' }, '0')),
+        ),
+      ),
+    },
+    {
+      href: './troubleshooting/',
+      title: 'Troubleshooting',
+      fact: 'Run doctor to catch zero-match globs, alias gaps, and risky ignores.',
+      tone: 'tone-paper',
+      wide: false,
+      fragment: h(
+        'div',
+        { className: 'ui-fragment', 'data-ui': 'true' },
+        h('div', { className: 'ui-fragment-bar' }, h('span', null, 'codescythe doctor'), h('span', { className: 'ui-fragment-tag' }, '1 warning')),
+        h(
+          'div',
+          { className: 'ui-fragment-body' },
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'code'), h('span', { className: 'ui-kv-val is-cut' }, 'BROAD_IGNORE')),
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'candidate'), h('span', { className: 'ui-kv-val' }, 'exists=true')),
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'inProject'), h('span', { className: 'ui-kv-val' }, 'false')),
+          h('div', { className: 'ui-kv-row' }, h('span', { className: 'ui-kv-key' }, 'fixGuard'), h('span', { className: 'ui-kv-val' }, 'protected')),
+        ),
+      ),
+    },
+  ];
+
+  const stages = [
+    {
+      grow: 18,
+      tone: 'tone-ink',
+      label: 'Declare',
+      metric: '1 config file',
+      clause: 'First, declare explicit entry points and project globs in codescythe.jsonc.',
+    },
+    {
+      grow: 34,
+      tone: 'tone-accent',
+      label: 'Trace',
+      metric: 'Parallel Rust + Oxc',
+      clause: 'Next, parse reachable modules in parallel graph-frontier batches with zero framework plugins.',
+    },
+    {
+      grow: 24,
+      tone: 'tone-paper',
+      label: 'Verify',
+      metric: 'doctor + explain',
+      clause: 'Then audit unresolved imports and export decisions before modifying a single file.',
+    },
+    {
+      grow: 24,
+      tone: 'tone-ink',
+      label: 'Reap',
+      metric: '--fix --json',
+      clause: 'Finally, remove unreachable files and dead exports cleanly on a reviewable branch.',
+    },
+  ];
+
   return h(
     'main',
     { id: 'top' },
+    // HERO: Giant cropped shape
     h(
       'section',
-      { className: 'hero', 'aria-labelledby': 'hero-title' },
-      h('div', { className: 'hero-visual', 'aria-hidden': 'true' }, HeroConsole()),
+      { className: 'home-hero', 'aria-labelledby': 'hero-title' },
+      HeroBlade(),
       h(
         'div',
-        { className: 'hero-content' },
-        h('p', { className: 'eyebrow' }, 'TypeScript and JavaScript dead-code cleanup'),
-        h('h1', { id: 'hero-title' }, 'Codescythe'),
+        { className: 'hero-copy-col' },
+        h(
+          'h1',
+          { className: 'hero-title', id: 'hero-title', 'data-reveal': 'true' },
+          'Cut dead',
+          h('br'),
+          'TypeScript.',
+        ),
         h(
           'p',
-          { className: 'hero-copy' },
-          'A focused analyzer and remover that starts from explicit entry points, follows the import/export graph, and reports unused files and exports with deterministic behavior.',
+          { className: 'hero-lead', 'data-reveal': 'true', style: { '--reveal-delay': '70ms' } },
+          'A deterministic Rust analyzer and remover that traces explicit entry points and removes unused files and exports across large repositories.',
         ),
         h(
           'div',
-          { className: 'hero-actions', 'aria-label': 'Primary actions' },
-          h('a', { className: 'button button-primary', href: './getting-started/' }, 'Start with Codescythe'),
-          h('a', { className: 'button button-secondary', href: './configuration/' }, 'Read configuration'),
+          { className: 'hero-actions', 'data-reveal': 'true', style: { '--reveal-delay': '140ms' } },
+          h('a', { className: 'motif-button', href: './getting-started/' }, 'Start with Codescythe'),
+          h('a', { className: 'hero-secondary-link', href: './configuration/' }, 'Read configuration'),
         ),
       ),
     ),
+
+    // SECTION 1: Intro — Statement with inline chamfered thumbnails
     h(
       'section',
-      { className: 'summary-strip', 'aria-label': 'Codescythe summary' },
-      h('div', { className: 'summary-item' }, h('span', null, 'Scope'), h('strong', null, 'Files, exports, unresolved imports')),
-      h('div', { className: 'summary-item' }, h('span', null, 'Runtime'), h('strong', null, 'Rust core, CLI, Node-API packages')),
-      h('div', { className: 'summary-item' }, h('span', null, 'Fit'), h('strong', null, 'Known source boundaries and repeatable cleanup')),
-    ),
-    h(
-      'section',
-      { className: 'section section-light' },
+      { className: 'home-intro', 'aria-labelledby': 'intro-heading' },
       h(
         'div',
-        { className: 'section-inner intro-grid' },
+        { className: 'intro-heading-col', 'data-reveal': 'true' },
+        h('h2', { className: 'section-heading-sm', id: 'intro-heading' }, 'One small contract'),
+      ),
+      h(
+        'div',
+        { className: 'intro-statement-col', 'data-reveal': 'true', style: { '--reveal-delay': '80ms' } },
         h(
-          'div',
-          null,
-          h('p', { className: 'eyebrow' }, 'Documentation'),
-          h('h2', null, 'A small contract for large source trees'),
-          h(
-            'p',
-            null,
-            'Codescythe intentionally avoids framework plugins and dependency-audit breadth. It asks you to declare the source boundary, then it gives you a reviewable graph answer for dead project files and exports.',
-          ),
+          'p',
+          { className: 'intro-statement' },
+          'Declare your source boundary ',
+          h('span', { className: 'inline-thumb is-dark', 'aria-hidden': 'true' }, 'entry'),
+          ' trace reachable modules in Rust ',
+          h('span', { className: 'inline-thumb is-accent', 'aria-hidden': 'true' }, 'graph'),
+          ' and cut dead code ',
+          h('span', { className: 'inline-thumb', 'aria-hidden': 'true' }, '--fix'),
+          ' without plugins.',
         ),
+      ),
+    ),
+
+    // SECTION 2: Features — Specimens on colour tiles
+    h(
+      'section',
+      { className: 'home-specimens', 'aria-labelledby': 'docs-heading' },
+      h(
+        'div',
+        { className: 'specimens-aside', 'data-reveal': 'true' },
+        h('h2', { className: 'section-heading-sm', id: 'docs-heading' }, 'Seven guides'),
         h(
-          'div',
-          { className: 'doc-card-grid' },
-          homeCards.map((card) =>
+          'p',
+          null,
+          'Every command, JSON schema, query output, and safety guard documented in seven focused guides.',
+        ),
+      ),
+      h(
+        'div',
+        { className: 'specimens-grid' },
+        specimens.map((item, idx) =>
+          h(
+            'a',
+            {
+              className: `specimen-item${item.wide ? ' is-wide' : ''}`,
+              href: item.href,
+              key: item.href,
+              'data-reveal': 'true',
+              style: { '--reveal-delay': `${idx * 65}ms` },
+            },
+            h('div', { className: `specimen-tile ${item.tone}` }, item.fragment),
             h(
-              'a',
-              { className: 'doc-card', href: card.href, key: card.href },
-              h('span', null, card.title),
-              h('p', null, card.description),
+              'div',
+              { className: 'specimen-meta' },
+              h('span', { className: 'specimen-title' }, item.title),
+              h('p', { className: 'specimen-fact' }, item.fact),
             ),
           ),
         ),
       ),
     ),
+
+    // SECTION 3: How it works — Stages as one bar
     h(
       'section',
-      { className: 'section section-ink' },
+      { className: 'home-stages', 'aria-labelledby': 'stages-heading' },
+      h('h2', { className: 'stages-heading', id: 'stages-heading', 'data-reveal': 'true' }, 'Four stages, one graph'),
       h(
         'div',
-        { className: 'section-inner workflow-grid' },
-        h(
-          'div',
-          null,
-          h('p', { className: 'eyebrow' }, 'Fast path'),
-          h('h2', null, 'Start explicit, then automate'),
+        { className: 'stages-bar', 'data-ui': 'true' },
+        stages.map((stage, idx) =>
           h(
-            'p',
-            null,
-            'Most teams wire Codescythe around a checked-in config, run read-only JSON in CI, and reserve fix mode for explicit cleanup branches.',
+            'div',
+            {
+              className: 'stage-col',
+              style: { flexGrow: stage.grow, flexBasis: 0, '--reveal-delay': `${idx * 75}ms` },
+              key: stage.label,
+              'data-reveal': 'true',
+            },
+            h(
+              'div',
+              { className: `stage-block ${stage.tone}` },
+              h('span', { className: 'stage-label' }, stage.label),
+              h('span', { className: 'stage-metric' }, stage.metric),
+            ),
+            h('p', { className: 'stage-clause' }, stage.clause),
           ),
-        ),
-        h(
-          CodeBlock,
-          { language: 'json' },
-          `{
-  "$schema": "./codescythe.schema.json",
-  "entry": ["src/index.ts"],
-  "project": ["src/**/*.{ts,tsx}"],
-  "testFilePatterns": ["**/*.test.*"],
-  "ignore": ["src/generated/**"]
-}`,
         ),
       ),
     ),
+
+    // SECTION 4: Stats — Figure set by a slider (Live Thing)
     h(
       'section',
-      { className: 'section section-light' },
+      { className: 'home-stats', 'aria-labelledby': 'stats-heading' },
       h(
         'div',
-        { className: 'section-inner benchmark-grid' },
+        { className: 'stats-top' },
+        h('h2', { className: 'stats-question', id: 'stats-heading', 'data-reveal': 'true' }, 'How large is your TypeScript repo?'),
         h(
           'div',
-          null,
-          h('p', { className: 'eyebrow' }, 'Performance'),
-          h('h2', null, 'Measured on real repositories'),
+          { className: 'slider-control', 'data-ui': 'true', 'data-reveal': 'true', style: { '--reveal-delay': '80ms' } },
           h(
-            'p',
-            null,
-            'The benchmark harness compares Codescythe and Knip against pinned real-world TypeScript repositories fetched through Bazel.',
+            'div',
+            { className: 'slider-header' },
+            h('label', { className: 'slider-label', htmlFor: 'repo-size-slider' }, 'Repository size'),
+            h('output', { className: 'slider-readout', id: 'repo-size-value', htmlFor: 'repo-size-slider' }, '9,398 files'),
+          ),
+          h('input', {
+            className: 'slider-input',
+            id: 'repo-size-slider',
+            type: 'range',
+            min: 2456,
+            max: 90931,
+            step: 1,
+            defaultValue: 9398,
+            'aria-label': 'TypeScript repository file count',
+          }),
+          h(
+            'div',
+            { className: 'fixture-presets', role: 'group', 'aria-label': 'Pinned benchmark repositories' },
+            h('button', { type: 'button', className: 'fixture-btn', 'data-fixture-files': '2456', 'aria-pressed': 'false' }, 'renovate (2.4k)'),
+            h('button', { type: 'button', className: 'fixture-btn', 'data-fixture-files': '8358', 'aria-pressed': 'false' }, 'grafana (8.3k)'),
+            h('button', { type: 'button', className: 'fixture-btn', 'data-fixture-files': '9398', 'aria-pressed': 'true' }, 'vscode (9.4k)'),
+            h('button', { type: 'button', className: 'fixture-btn', 'data-fixture-files': '90931', 'aria-pressed': 'false' }, 'kibana (90.9k)'),
           ),
         ),
-        BenchmarkPanel(),
+      ),
+      h(
+        'div',
+        { className: 'stats-bottom' },
+        h(
+          'div',
+          { className: 'stats-figure-wrap', 'data-reveal': 'true', style: { '--reveal-delay': '120ms' } },
+          h('span', { className: 'stats-figure-number', id: 'bench-figure-number' }, '1.11'),
+          h('span', { className: 'stats-figure-unit', id: 'bench-figure-unit' }, 's'),
+        ),
+        h(
+          'div',
+          { className: 'stats-note-col', 'data-reveal': 'true', style: { '--reveal-delay': '180ms' } },
+          h(
+            'p',
+            { className: 'stats-note', id: 'bench-figure-note' },
+            'Measured on microsoft/vscode (9,398 files) vs Knip at 4.22s (3.8x faster) in the pinned Bazel benchmark harness.',
+          ),
+          h('a', { className: 'stats-link', href: './performance/' }, 'See full benchmark results'),
+        ),
+      ),
+    ),
+
+    // SECTION 5: CTA — First step, already open
+    h(
+      'section',
+      { className: 'home-cta', 'aria-labelledby': 'cta-heading' },
+      h(
+        'div',
+        { className: 'cta-copy-col', 'data-reveal': 'true' },
+        h('h2', { className: 'cta-heading', id: 'cta-heading' }, 'Start explicit.', h('br'), 'Cut cleanly.'),
+        h(
+          'p',
+          null,
+          'Run read-only JSON in CI first, inspect doctor warnings, and enable fix mode on dedicated cleanup branches.',
+        ),
+      ),
+      h(
+        'div',
+        { className: 'cta-dialog-col', 'data-reveal': 'true', style: { '--reveal-delay': '90ms' } },
+        h(
+          'div',
+          { className: 'starter-dialog', 'data-ui': 'true' },
+          h('h3', { className: 'starter-dialog-title' }, 'Build your first command'),
+          h(
+            'div',
+            { className: 'starter-field' },
+            h('label', { htmlFor: 'starter-entry-input' }, 'Entry point glob'),
+            h('input', {
+              id: 'starter-entry-input',
+              type: 'text',
+              defaultValue: 'src/index.ts',
+              spellCheck: false,
+            }),
+          ),
+          h(
+            'div',
+            { className: 'starter-segmented', role: 'group', 'aria-label': 'Execution mode' },
+            h('button', { type: 'button', className: 'starter-seg-btn', 'data-starter-mode': 'ci', 'aria-pressed': 'true' }, 'Read-only CI'),
+            h('button', { type: 'button', className: 'starter-seg-btn', 'data-starter-mode': 'fix', 'aria-pressed': 'false' }, 'Fix branch'),
+          ),
+          h('pre', { className: 'starter-cmd' }, h('code', { id: 'starter-command-preview' }, 'npx codescythe --json --entry "src/index.ts"')),
+          h(
+            'div',
+            { className: 'starter-actions' },
+            h('button', { type: 'button', className: 'motif-button is-dark', id: 'starter-copy-btn' }, 'Copy command'),
+            h('a', { className: 'starter-docs-link', href: './getting-started/' }, 'Open guide'),
+          ),
+        ),
       ),
     ),
   );
@@ -1526,7 +1853,6 @@ function DocPage({ page }: { page: Page }) {
     h(
       'article',
       { className: 'doc-content' },
-      h('p', { className: 'eyebrow' }, page.eyebrow),
       h('h1', null, page.title),
       h('p', { className: 'doc-description' }, page.description),
       page.body,
@@ -1545,15 +1871,18 @@ function SiteShell({
   title,
   description,
   relativePrefix,
+  isHome = false,
   children,
 }: {
   title: string;
   description: string;
   relativePrefix: string;
+  isHome?: boolean;
   children: React.ReactNode;
 }) {
   const rootHref = `${relativePrefix}./`;
   const assetPrefix = `${relativePrefix}assets/`;
+  const docHref = (slug: string) => `${relativePrefix}${slug}/`;
   return h(
     'html',
     { lang: 'en' },
@@ -1567,39 +1896,104 @@ function SiteShell({
       h('meta', { property: 'og:title', content: title }),
       h('meta', { property: 'og:description', content: description }),
       h('meta', { property: 'og:type', content: 'website' }),
-      h('meta', { name: 'theme-color', content: '#101113' }),
+      h('meta', { name: 'theme-color', content: '#ffffff' }),
       h('link', { rel: 'icon', type: 'image/png', href: `${assetPrefix}codescythe-logo.png` }),
-      h('link', { rel: 'stylesheet', href: `${relativePrefix}vendor/open-props.min.css` }),
-      h('link', { rel: 'stylesheet', href: `${relativePrefix}vendor/normalize.dark.min.css` }),
+      h('link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }),
+      h('link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' }),
+      h('link', {
+        rel: 'stylesheet',
+        href: 'https://fonts.googleapis.com/css2?family=Stack+Sans+Headline:wght@300;400;500&family=Stack+Sans+Text:wght@400;500;600&display=swap',
+      }),
       h('link', { rel: 'stylesheet', href: `${relativePrefix}styles.css` }),
+      h('script', { src: `${relativePrefix}site.js`, defer: true }),
     ),
     h(
       'body',
       null,
       h(
         'header',
-        { className: 'site-header', 'aria-label': 'Primary navigation' },
+        { className: `site-header${isHome ? '' : ' is-doc'}`, 'aria-label': 'Primary navigation' },
         h(
           'a',
           { className: 'brand', href: rootHref, 'aria-label': 'Codescythe docs home' },
-          h('img', { className: 'brand-mark', src: `${assetPrefix}codescythe-logo.png`, alt: '', 'aria-hidden': 'true' }),
+          h('span', { className: 'brand-cut', 'aria-hidden': 'true' }),
           h('span', null, 'Codescythe'),
         ),
         h(
           'nav',
-          null,
+          { className: 'site-nav' },
           primaryNav.map((item) =>
-            h('a', { href: `${relativePrefix}${item.href.replace('./', '')}`, key: item.href }, item.label),
+            h(
+              'a',
+              {
+                href: `${relativePrefix}${item.href.replace('./', '')}`,
+                key: item.href,
+              },
+              item.label,
+            ),
           ),
-          h('a', { href: 'https://github.com/perplexityai/codescythe' }, 'GitHub'),
+          h(
+            'a',
+            {
+              href: 'https://github.com/perplexityai/codescythe',
+            },
+            'GitHub',
+          ),
         ),
       ),
       children,
       h(
         'footer',
         { className: 'site-footer' },
-        h('span', null, 'Codescythe'),
-        h('a', { href: 'https://github.com/perplexityai/codescythe' }, 'github.com/perplexityai/codescythe'),
+        FooterMark(),
+        h(
+          'div',
+          { className: 'footer-grid' },
+          h(
+            'div',
+            { className: 'footer-col' },
+            h('span', { className: 'footer-col-title' }, 'Guides'),
+            h('a', { href: docHref('getting-started') }, 'Getting Started'),
+            h('a', { href: docHref('configuration') }, 'Configuration'),
+            h('a', { href: docHref('features') }, 'Features'),
+          ),
+          h(
+            'div',
+            { className: 'footer-col' },
+            h('span', { className: 'footer-col-title' }, 'Reference'),
+            h('a', { href: docHref('queries') }, 'Dependency Queries'),
+            h('a', { href: docHref('reports') }, 'Reports'),
+            h('a', { href: docHref('troubleshooting') }, 'Troubleshooting'),
+          ),
+          h(
+            'div',
+            { className: 'footer-col' },
+            h('span', { className: 'footer-col-title' }, 'Benchmarks'),
+            h('a', { href: docHref('performance') }, 'Performance'),
+            h('a', { href: 'https://github.com/perplexityai/codescythe/blob/main/codescythe.schema.json' }, 'JSON Schema'),
+          ),
+          h(
+            'div',
+            { className: 'footer-col' },
+            h('span', { className: 'footer-col-title' }, 'Project'),
+            h('a', { href: 'https://github.com/perplexityai/codescythe' }, 'Repository'),
+            h('a', { href: 'https://github.com/perplexityai/codescythe/releases' }, 'Releases'),
+            h('a', { href: 'https://github.com/perplexityai/codescythe/issues' }, 'Issues'),
+          ),
+          h(
+            'div',
+            { className: 'footer-col-wide' },
+            h('span', { className: 'footer-col-title' }, 'Codescythe'),
+            h('span', null, 'Deterministic TypeScript and JavaScript dead-code analyzer built in Rust.'),
+            h('a', { href: 'https://github.com/perplexityai/codescythe' }, 'github.com/perplexityai/codescythe'),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'footer-bottom' },
+          h('span', null, 'Open-source under MIT / Apache-2.0'),
+          h('a', { className: 'motif-button is-light', href: '#top' }, 'Back to top'),
+        ),
       ),
     ),
   );
@@ -1660,6 +2054,7 @@ function build(options: BuildOptions = {}): BuildPaths {
   mkdirSync(vendorDir, { recursive: true });
 
   copyFileSync(path.join(srcDir, 'site.css'), path.join(publicDir, 'styles.css'));
+  copyFileSync(path.join(srcDir, 'site.js'), path.join(publicDir, 'site.js'));
   copyFileSync(path.join(srcDir, 'assets', 'codescythe-logo.png'), path.join(assetDir, 'codescythe-logo.png'));
   copyQueryAssets(srcDir, assetDir);
   copyFileSync(path.join(openPropsRoot, 'open-props.min.css'), path.join(vendorDir, 'open-props.min.css'));
@@ -1674,6 +2069,7 @@ function build(options: BuildOptions = {}): BuildPaths {
         title: 'Codescythe',
         description: 'Codescythe is a fast, deterministic dead-code analyzer and remover for TypeScript and JavaScript codebases.',
         relativePrefix: '',
+        isHome: true,
       },
       HomePage(),
     ),
