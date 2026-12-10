@@ -20,6 +20,7 @@ bazel_dep(name = "aspect_bazel_lib", version = "2.22.5")
 bazel_dep(name = "rules_rs", version = "0.0.73")
 bazel_dep(name = "llvm", version = "0.8.0")
 bazel_dep(name = "with_cfg.bzl", version = "0.14.6")
+bazel_dep(name = "rules_web_e2e", version = "3.11.0", dev_dependency = True)
 
 benchmark_fixture_build_file = """
 package(default_visibility = ["//visibility:public"])
@@ -98,6 +99,13 @@ use_repo(pnpm, "pnpm")
 rules_ts_ext = use_extension("@aspect_rules_ts//ts:extensions.bzl", "ext", dev_dependency = True)
 rules_ts_ext.deps()
 use_repo(rules_ts_ext, "npm_typescript")
+
+browsers = use_extension("@rules_web_e2e//playwright:extensions.bzl", "browser_presets", dev_dependency = True)
+browsers.linux_amd64(
+    name = "web_browser",
+    release = "20260921",
+)
+use_repo(browsers, "web_browser")
 
 llvm_toolchain = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
 use_repo(llvm_toolchain, "llvm_toolchains")

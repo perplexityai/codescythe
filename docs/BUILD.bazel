@@ -1,4 +1,7 @@
-load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_run_binary")
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library", "js_run_binary")
+load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+load("@rules_web_e2e//e2e:defs.bzl", "web_e2e_test")
+load("@rules_web_e2e//playwright:defs.bzl", "playwright_runtime")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -44,4 +47,61 @@ js_binary(
     data = DOCS_TOOL_DATA,
     entry_point = "src/deploy.ts",
     node_options = ["--experimental-transform-types"],
+)
+
+playwright_runtime(
+    name = "playwright",
+    core = "//:node_modules/playwright-core/dir",
+    test = "//:node_modules/@playwright/test/dir",
+)
+
+ts_project(
+    name = "docs_e2e_ts",
+    srcs = [
+        "e2e/docs.spec.ts",
+        "e2e/server.ts",
+    ],
+    declaration = True,
+    transpiler = "tsc",
+    tsconfig = {
+        "compilerOptions": {
+            "target": "ES2022",
+            "module": "ESNext",
+            "moduleResolution": "Bundler",
+            "types": ["node"],
+            "strict": True,
+            "skipLibCheck": True,
+        },
+    },
+    deps = [
+        "//:node_modules/@playwright/test",
+        "//:node_modules/@types/node",
+    ],
+)
+
+js_library(
+    name = "docs_e2e_server",
+    srcs = ["e2e/server.js"],
+    data = [
+        ":build",
+        "e2e/package.json",
+    ],
+    deps = [":docs_e2e_ts"],
+)
+
+js_library(
+    name = "docs_e2e_specs",
+    srcs = ["e2e/docs.spec.js"],
+    data = ["e2e/package.json"],
+    deps = [":docs_e2e_ts"],
+)
+
+web_e2e_test(
+    name = "docs_e2e_test",
+    browser = "@web_browser//:browser",
+    execution = "local",
+    playwright = ":playwright",
+    server = ":docs_e2e_server",
+    tags = ["functional_test"],
+    tests = ":docs_e2e_specs",
 )
