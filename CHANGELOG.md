@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.5](https://github.com/perplexityai/codescythe/compare/codescythe_cli_v0.11.4...codescythe_cli_v0.11.5) (2026-12-10)
+
+
+### Bug Fixes
+
+* **ci:** grant actions read to the release build job ([#136](https://github.com/perplexityai/codescythe/issues/136)) ([193c948](https://github.com/perplexityai/codescythe/commit/193c948a78ef91b482d8aae3644e7e0c1a357b5b))
+
 ## [0.11.4](https://github.com/perplexityai/codescythe/compare/codescythe_cli_v0.11.3...codescythe_cli_v0.11.4) (2026-12-10)
 
 
