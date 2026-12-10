@@ -119,11 +119,55 @@ function text(value: string) {
   return value;
 }
 
+function formatCodeLanguage(language: string): string {
+  switch (language) {
+    case 'sh':
+    case 'bash':
+    case 'shell':
+      return 'terminal';
+    case 'jsonc':
+    case 'json':
+      return 'json';
+    case 'ts':
+    case 'typescript':
+      return 'ts';
+    case 'text':
+      return 'output';
+    default:
+      return language;
+  }
+}
+
 function CodeBlock({ children, language = 'sh' }: { children: string; language?: string }) {
+  const label = formatCodeLanguage(language);
   return h(
-    'pre',
-    { className: 'code-block', 'data-language': language },
-    h('code', null, children.trim()),
+    'div',
+    { className: 'code-frame', 'data-ui': 'true' },
+    h(
+      'div',
+      { className: 'code-frame-bar' },
+      h(
+        'span',
+        { className: 'code-frame-lang' },
+        h('i', { className: 'code-frame-dot', 'aria-hidden': 'true' }),
+        label,
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'code-copy-btn',
+          'data-copy-code': 'true',
+          'aria-label': `Copy ${label} snippet`,
+        },
+        'Copy',
+      ),
+    ),
+    h(
+      'pre',
+      { className: 'code-block', 'data-language': language },
+      h('code', null, children.trim()),
+    ),
   );
 }
 
@@ -131,8 +175,8 @@ function Callout({ title, children }: { title: string; children: React.ReactNode
   return h(
     'aside',
     { className: 'callout' },
-    h('strong', null, title),
-    h('div', null, children),
+    h('strong', { className: 'callout-title' }, title),
+    h('div', { className: 'callout-body' }, children),
   );
 }
 
@@ -151,17 +195,27 @@ function QueryFixtureSample({
 }) {
   return h(
     'article',
-    { className: 'query-sample' },
-    h('h3', null, title),
-    h('p', null, description),
-    h(CodeBlock, null, command),
-    h(CodeBlock, { language: 'mermaid' }, mermaid),
-    svgSrc &&
-      h(
-        'figure',
-        { className: 'query-svg' },
-        h('img', { src: svgSrc, alt: `${title} rendered SVG` }),
-      ),
+    { className: 'query-sample', 'data-ui': 'true' },
+    h(
+      'div',
+      { className: 'query-sample-bar' },
+      h('span', { className: 'query-sample-kicker' }, 'QUERY SPECIMEN'),
+      h('h3', null, title),
+    ),
+    h(
+      'div',
+      { className: 'query-sample-body' },
+      h('p', null, description),
+      h(CodeBlock, null, command),
+      h(CodeBlock, { language: 'mermaid' }, mermaid),
+      svgSrc &&
+        h(
+          'figure',
+          { className: 'query-svg' },
+          h('figcaption', { className: 'query-svg-caption' }, 'Rendered SVG graph'),
+          h('img', { src: svgSrc, alt: `${title} rendered SVG` }),
+        ),
+    ),
   );
 }
 
@@ -180,6 +234,12 @@ function FieldTable({
   return h(
     'div',
     { className: 'field-table', role: 'table', 'aria-label': 'Configuration fields' },
+    h(
+      'div',
+      { className: 'field-table-head', role: 'row' },
+      h('span', { role: 'columnheader' }, 'Field'),
+      h('span', { role: 'columnheader' }, 'Specification'),
+    ),
     rows.map((row) =>
       h(
         'div',
@@ -187,7 +247,7 @@ function FieldTable({
         h('div', { className: 'field-name', role: 'cell' }, h('code', null, row.field)),
         h(
           'div',
-          { role: 'cell' },
+          { className: 'field-spec', role: 'cell' },
           h('strong', null, row.purpose),
           row.type && h('p', { className: 'field-meta' }, h('span', null, 'Type'), row.type),
           row.values && h('p', { className: 'field-meta' }, h('span', null, 'Values'), row.values),
@@ -208,8 +268,13 @@ function Steps({ items }: { items: Array<{ title: string; body: React.ReactNode 
   return h(
     'ol',
     { className: 'steps' },
-    items.map((item) =>
-      h('li', { key: item.title }, h('h3', null, item.title), h('div', null, item.body)),
+    items.map((item, index) =>
+      h(
+        'li',
+        { key: item.title },
+        h('span', { className: 'step-num', 'aria-hidden': 'true' }, String(index + 1).padStart(2, '0')),
+        h('div', { className: 'step-body' }, h('h3', null, item.title), h('div', null, item.body)),
+      ),
     ),
   );
 }
@@ -704,25 +769,34 @@ function BenchmarkPanel() {
   ];
   return h(
     'div',
-    { className: 'benchmark-panel', 'aria-label': 'Benchmark comparison' },
-    rows.map((row) =>
+    { className: 'benchmark-panel', 'data-ui': 'true', 'aria-label': 'Benchmark comparison' },
+    h(
+      'div',
+      { className: 'benchmark-panel-head' },
+      h('span', { className: 'benchmark-panel-title' }, 'PINNED BENCHMARKS'),
       h(
         'div',
-        { className: 'benchmark-row', key: row.repo },
-        h('div', null, h('span', { className: 'fixture' }, row.repo), h('span', { className: 'files' }, row.files)),
-        h(
-          'div',
-          { className: 'bars' },
-          h('span', { className: 'bar codescythe', style: { '--value': row.ratio } }, row.codescythe),
-          h('span', { className: 'bar knip', style: { '--value': '100%' } }, row.knip),
-        ),
+        { className: 'legend', 'aria-hidden': 'true' },
+        h('span', null, h('i', { className: 'legend-codescythe' }), 'Codescythe'),
+        h('span', null, h('i', { className: 'legend-knip' }), 'Knip'),
       ),
     ),
     h(
       'div',
-      { className: 'legend', 'aria-hidden': 'true' },
-      h('span', null, h('i', { className: 'legend-codescythe' }), 'Codescythe'),
-      h('span', null, h('i', { className: 'legend-knip' }), 'Knip'),
+      { className: 'benchmark-panel-body' },
+      rows.map((row) =>
+        h(
+          'div',
+          { className: 'benchmark-row', key: row.repo },
+          h('div', { className: 'benchmark-meta' }, h('span', { className: 'fixture' }, row.repo), h('span', { className: 'files' }, row.files)),
+          h(
+            'div',
+            { className: 'bars' },
+            h('span', { className: 'bar codescythe', style: { '--value': row.ratio } }, row.codescythe),
+            h('span', { className: 'bar knip', style: { '--value': '100%' } }, row.knip),
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -1826,44 +1900,178 @@ npx codescythe doctor --json --config codescythe.jsonc`),
   },
 ];
 
+const docGroups: Array<{ label: string; category: string; slugs: string[] }> = [
+  {
+    label: 'Guides',
+    category: 'GUIDE',
+    slugs: ['getting-started', 'configuration', 'features'],
+  },
+  {
+    label: 'Reference',
+    category: 'REFERENCE',
+    slugs: ['queries', 'reports', 'performance', 'troubleshooting'],
+  },
+];
+
+function getOrderedDocEntries(): Array<{ page: Page; index: number; number: string; category: string; groupLabel: string }> {
+  const bySlug = new Map(pages.map((p) => [p.slug, p]));
+  const ordered: Array<{ page: Page; index: number; number: string; category: string; groupLabel: string }> = [];
+  for (const group of docGroups) {
+    for (const slug of group.slugs) {
+      const found = bySlug.get(slug);
+      if (found) {
+        const idx = ordered.length;
+        ordered.push({
+          page: found,
+          index: idx,
+          number: String(idx + 1).padStart(2, '0'),
+          category: group.category,
+          groupLabel: group.label,
+        });
+      }
+    }
+  }
+  return ordered;
+}
+
+function DocHeroBlade() {
+  return h(
+    'div',
+    { className: 'doc-hero-blade', 'aria-hidden': 'true' },
+    h(
+      'svg',
+      { viewBox: '0 0 360 320', preserveAspectRatio: 'none', fill: 'none' },
+      h('path', {
+        d: 'M128 0 L360 0 L360 320 L52 320 C96 220 112 110 128 0 Z',
+        fill: '#d92b21',
+      }),
+    ),
+  );
+}
+
 function DocPage({ page }: { page: Page }) {
+  const ordered = getOrderedDocEntries();
+  const current = ordered.find((entry) => entry.page.slug === page.slug) ?? ordered[0];
+  const prevEntry = current.index > 0 ? ordered[current.index - 1] : null;
+  const nextEntry = current.index < ordered.length - 1 ? ordered[current.index + 1] : null;
+  const sectionLabel = page.sections.length === 1 ? '1 section' : `${page.sections.length} sections`;
+
   return h(
     'main',
-    { className: 'doc-layout', id: 'top' },
+    { className: 'doc-content', id: 'top' },
     h(
-      'aside',
-      { className: 'doc-sidebar', 'aria-label': 'Documentation navigation' },
-      h('a', { className: 'sidebar-home', href: '../' }, 'Overview'),
+      'header',
+      { className: 'doc-hero' },
+      DocHeroBlade(),
       h(
-        'nav',
-        null,
-        pages.map((item) =>
-          h(
-            'a',
-            {
-              href: item.slug === page.slug ? './' : `../${item.slug}/`,
-              className: item.slug === page.slug ? 'active' : undefined,
-              key: item.slug,
-            },
-            item.title,
-          ),
+        'div',
+        { className: 'doc-hero-inner' },
+        h(
+          'div',
+          { className: 'doc-hero-meta' },
+          h('span', { className: 'doc-kicker' }, `${current.number} / ${current.category}`),
+          h('span', { className: 'doc-eyebrow' }, page.eyebrow),
+          page.sections.length > 0 && h('span', { className: 'doc-section-count' }, sectionLabel),
         ),
+        h('h1', null, page.title),
+        h('p', { className: 'doc-description' }, page.description),
+        page.sections.length > 0 &&
+          h(
+            'div',
+            { className: 'doc-hero-jumps', 'aria-label': 'Jump to section' },
+            page.sections.map((section) =>
+              h('a', { className: 'doc-jump-link', href: `#${section.id}`, key: section.id }, section.title),
+            ),
+          ),
       ),
     ),
     h(
-      'article',
-      { className: 'doc-content' },
-      h('h1', null, page.title),
-      h('p', { className: 'doc-description' }, page.description),
-      page.body,
-    ),
-    page.sections.length > 0 &&
+      'div',
+      { className: 'doc-layout' },
       h(
         'aside',
-        { className: 'page-toc', 'aria-label': 'On this page' },
-        h('span', null, 'On this page'),
-        page.sections.map((section) => h('a', { href: `#${section.id}`, key: section.id }, section.title)),
+        { className: 'doc-sidebar', 'aria-label': 'Documentation navigation' },
+        h('a', { className: 'sidebar-home', href: '../' }, '← Overview'),
+        h(
+          'nav',
+          null,
+          docGroups.map((group) => {
+            const items = ordered.filter((entry) => entry.groupLabel === group.label);
+            return h(
+              'div',
+              { className: 'sidebar-group', key: group.label },
+              h('span', { className: 'sidebar-group-title' }, group.label),
+              items.map((entry) =>
+                h(
+                  'a',
+                  {
+                    href: entry.page.slug === page.slug ? './' : `../${entry.page.slug}/`,
+                    className: entry.page.slug === page.slug ? 'active' : undefined,
+                    'aria-current': entry.page.slug === page.slug ? 'page' : undefined,
+                    key: entry.page.slug,
+                  },
+                  h('span', { className: 'sidebar-num', 'aria-hidden': 'true' }, entry.number),
+                  h('span', { className: 'sidebar-label' }, entry.page.title),
+                ),
+              ),
+            );
+          }),
+        ),
       ),
+      h(
+        'article',
+        { className: 'doc-article' },
+        page.body,
+        (prevEntry || nextEntry) &&
+          h(
+            'nav',
+            { className: 'doc-pager', 'aria-label': 'Adjacent documentation pages' },
+            prevEntry
+              ? h(
+                  'a',
+                  { className: 'doc-pager-card is-prev', href: `../${prevEntry.page.slug}/` },
+                  h('span', { className: 'doc-pager-dir' }, '← Previous'),
+                  h(
+                    'span',
+                    { className: 'doc-pager-title' },
+                    h('span', { className: 'doc-pager-num' }, prevEntry.number),
+                    prevEntry.page.title,
+                  ),
+                )
+              : h('div', { className: 'doc-pager-spacer', 'aria-hidden': 'true' }),
+            nextEntry
+              ? h(
+                  'a',
+                  { className: 'doc-pager-card is-next', href: `../${nextEntry.page.slug}/` },
+                  h('span', { className: 'doc-pager-dir' }, 'Next →'),
+                  h(
+                    'span',
+                    { className: 'doc-pager-title' },
+                    h('span', { className: 'doc-pager-num' }, nextEntry.number),
+                    nextEntry.page.title,
+                  ),
+                )
+              : h('div', { className: 'doc-pager-spacer', 'aria-hidden': 'true' }),
+          ),
+      ),
+      page.sections.length > 0 &&
+        h(
+          'aside',
+          { className: 'page-toc', 'aria-label': 'On this page' },
+          h('span', { className: 'page-toc-title' }, 'On this page'),
+          page.sections.map((section, idx) =>
+            h(
+              'a',
+              {
+                href: `#${section.id}`,
+                className: idx === 0 ? 'active' : undefined,
+                key: section.id,
+              },
+              section.title,
+            ),
+          ),
+        ),
+    ),
   );
 }
 

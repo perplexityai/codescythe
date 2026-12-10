@@ -185,4 +185,102 @@
       });
     }
   }
+
+  // Interior docs: framed code block copy button
+  async function copyText(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fall through to execCommand fallback
+      }
+    }
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(area);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  const codeCopyButtons = Array.from(document.querySelectorAll('[data-copy-code]'));
+  for (const btn of codeCopyButtons) {
+    let resetTimer = 0;
+    btn.addEventListener('click', async () => {
+      const frame = btn.closest('.code-frame');
+      const code = frame ? frame.querySelector('pre code') : null;
+      const snippet = code ? code.textContent || '' : '';
+      if (!snippet) return;
+      const copied = await copyText(snippet);
+      window.clearTimeout(resetTimer);
+      btn.textContent = copied ? 'Copied' : 'Select code';
+      btn.setAttribute('data-copied', copied ? 'true' : 'false');
+      resetTimer = window.setTimeout(() => {
+        btn.textContent = 'Copy';
+        btn.removeAttribute('data-copied');
+      }, 1800);
+    });
+  }
+
+  // Interior docs: lightweight IntersectionObserver TOC scrollspy
+  const tocLinks = Array.from(document.querySelectorAll('.page-toc a[href^="#"]'));
+  if (tocLinks.length > 0 && typeof IntersectionObserver === 'function') {
+    const linkById = new Map();
+    const sections = [];
+    for (const link of tocLinks) {
+      const id = (link.getAttribute('href') || '').slice(1);
+      const section = id ? document.getElementById(id) : null;
+      if (section) {
+        linkById.set(id, link);
+        sections.push(section);
+      }
+    }
+
+    function setActiveToc(activeId) {
+      for (const link of tocLinks) {
+        const isCurrent = link.getAttribute('href') === `#${activeId}`;
+        link.classList.toggle('active', isCurrent);
+        if (isCurrent) {
+          link.setAttribute('aria-current', 'location');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      }
+    }
+
+    if (sections.length > 0) {
+      const visibleIds = new Set();
+      const spy = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              visibleIds.add(entry.target.id);
+            } else {
+              visibleIds.delete(entry.target.id);
+            }
+          }
+          for (const section of sections) {
+            if (visibleIds.has(section.id)) {
+              setActiveToc(section.id);
+              break;
+            }
+          }
+        },
+        { rootMargin: '-12% 0px -68% 0px', threshold: 0 },
+      );
+
+      for (const section of sections) {
+        spy.observe(section);
+      }
+    }
+  }
 })();

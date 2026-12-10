@@ -307,3 +307,63 @@ test('all internal links and static assets respond with HTTP 200', async ({ page
     visited.add(url);
   }
 });
+
+test('interior doc pages render hero band, code copy button, and prev/next navigation', async ({ page }) => {
+  await stubExternalFonts(page);
+  const health = trackPageHealth(page);
+
+  await page.goto('./getting-started/', { waitUntil: 'networkidle' });
+
+  await expect(page.locator('.doc-hero')).toBeVisible();
+  await expect(page.locator('.doc-hero .doc-kicker')).toHaveText('01 / GUIDE');
+  expect(await page.locator('.doc-hero-jumps a').count()).toBeGreaterThanOrEqual(4);
+  expect(await page.locator('.doc-sidebar .sidebar-group-title').allTextContents()).toEqual(['Guides', 'Reference']);
+
+  const firstCopyBtn = page.locator('.code-frame [data-copy-code]').first();
+  await expect(firstCopyBtn).toBeVisible();
+  await expect(firstCopyBtn).toHaveText('Copy');
+  await firstCopyBtn.click();
+  await expect(firstCopyBtn).toHaveText('Copied');
+
+  const nextCard = page.locator('.doc-pager-card.is-next');
+  await expect(nextCard).toBeVisible();
+  await expect(nextCard).toContainText('Configuration');
+  await nextCard.click();
+  await expect(page).toHaveURL(/\/configuration\/$/);
+  await expect(page.locator('.doc-hero .doc-kicker')).toHaveText('02 / GUIDE');
+
+  const prevCard = page.locator('.doc-pager-card.is-prev');
+  await expect(prevCard).toBeVisible();
+  await expect(prevCard).toContainText('Getting Started');
+  await prevCard.click();
+  await expect(page).toHaveURL(/\/getting-started\/$/);
+
+  expect(health.consoleErrors).toEqual([]);
+  expect(health.pageErrors).toEqual([]);
+  expect(health.failedSameOrigin).toEqual([]);
+});
+
+test('interior doc pages have zero horizontal overflow on desktop and mobile', async ({ page }) => {
+  await stubExternalFonts(page);
+
+  const routes = ['./getting-started/', './queries/', './performance/'];
+  const viewports = [
+    { name: 'desktop', width: 1440, height: 900 },
+    { name: 'mobile', width: 390, height: 844 },
+  ];
+
+  for (const vp of viewports) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    for (const route of routes) {
+      await page.goto(route, { waitUntil: 'networkidle' });
+      const metrics = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(
+        metrics.scrollWidth,
+        `${route} at ${vp.name} (${vp.width}px) should not overflow horizontally`,
+      ).toBeLessThanOrEqual(metrics.innerWidth);
+    }
+  }
+});
