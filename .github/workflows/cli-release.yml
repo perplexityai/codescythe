@@ -41,6 +41,7 @@ jobs:
       }}"
     uses: "./.github/workflows/ci.yml"
     permissions:
+      actions: read
       contents: read
     needs: gate
   verify:
