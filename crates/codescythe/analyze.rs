@@ -30,7 +30,7 @@ use graph::{
     mark_all_exports, mark_glob_import, mark_internal_exports_used_by_tests, mark_member_import,
     mark_reexport, mark_reexport_source_file, mark_source_file, mark_used_export, mark_used_file,
 };
-use parse::{ExportInfo, FileCache, FileData};
+use parse::{ExportInfo, FileCache, FileData, Unexport};
 use profile::AnalysisProfile;
 #[cfg(feature = "profiling")]
 use profile::AnalysisProfileReport;
@@ -136,6 +136,22 @@ pub struct SymbolIssue {
     pub explanation: Option<ExportExplanation>,
     #[serde(skip)]
     pub span: (u32, u32),
+    #[serde(skip)]
+    pub edit: ExportEdit,
+}
+
+/// How `--fix` removes an unused export. `span` on the issue is the range the edit applies to.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ExportEdit {
+    /// Delete the whole statement, expanded to full lines.
+    #[default]
+    RemoveStatement,
+    /// Delete exactly the span, such as the `export` keyword of a declaration the file still uses.
+    RemoveKeyword,
+    /// Delete one specifier and its separating comma from an export list.
+    RemoveSpecifier,
+    /// Report only; no safe automatic edit, such as one name of a multi-name declaration.
+    Skip,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
@@ -835,10 +851,16 @@ pub fn analyze_path(
         );
     }
 
+    // Files that expect to be unused are staged or example code; like tests,
+    // they may keep `@internal` exports alive without making them production API.
+    let internal_importer_indexes = test_file_indexes
+        .union(&expected_unused_file_indexes)
+        .copied()
+        .collect::<TestFiles>();
     let internal_test_usages = mark_internal_exports_used_by_tests(
         &mut files,
         &module_resolver,
-        &test_file_indexes,
+        &internal_importer_indexes,
         &mut used_files,
         &mut used_exports,
         &mut queue,
@@ -897,31 +919,62 @@ pub fn analyze_path(
 
         let file = files.get(index)?;
         let used = used_exports.get(&index);
-        for (name, export) in &file.exports {
-            let used_by_import = used.is_some_and(|exports| exports.contains(name));
-            let used_in_file = config.ignore_exports_used_in_file
-                && export
-                    .local_name
-                    .as_ref()
-                    .is_some_and(|local| file.local_references.contains(local));
-            if !used_by_import && !used_in_file {
-                issues
-                    .exports
-                    .entry(file.relative.clone())
-                    .or_default()
-                    .insert(
-                        name.clone(),
-                        SymbolIssue {
-                            symbol: name.clone(),
-                            kind: export.kind,
-                            internal: export.internal,
-                            line: export.line,
-                            col: export.col,
-                            explanation: None,
-                            span: (export.remove_span.start, export.remove_span.end),
-                        },
-                    );
-            }
+        let is_referenced = |export: &ExportInfo| {
+            export
+                .local_name
+                .as_ref()
+                .is_some_and(|local| file.local_references.contains(local))
+        };
+        let unused = file
+            .exports
+            .iter()
+            .filter(|(name, export)| {
+                let used_by_import = used.is_some_and(|exports| exports.contains(*name));
+                let used_in_file = config.ignore_exports_used_in_file && is_referenced(export);
+                !used_by_import && !used_in_file
+            })
+            .map(|(name, _)| name.as_str())
+            .collect::<BTreeSet<_>>();
+        for name in &unused {
+            let export = &file.exports[*name];
+            let statement = file
+                .exports
+                .iter()
+                .filter(|(_, other)| other.remove_span == export.remove_span)
+                .collect::<Vec<_>>();
+            let whole_statement_unused = statement
+                .iter()
+                .all(|(other, _)| unused.contains(other.as_str()));
+            let (edit, span) = match export.unexport {
+                Unexport::Specifier(_) if whole_statement_unused => {
+                    (ExportEdit::RemoveStatement, export.remove_span)
+                }
+                Unexport::Specifier(specifier) => (ExportEdit::RemoveSpecifier, specifier),
+                _ if !whole_statement_unused => (ExportEdit::Skip, export.remove_span),
+                Unexport::Keyword(keyword)
+                    if statement.iter().any(|(_, other)| is_referenced(other)) =>
+                {
+                    (ExportEdit::RemoveKeyword, keyword)
+                }
+                _ => (ExportEdit::RemoveStatement, export.remove_span),
+            };
+            issues
+                .exports
+                .entry(file.relative.clone())
+                .or_default()
+                .insert(
+                    (*name).to_string(),
+                    SymbolIssue {
+                        symbol: (*name).to_string(),
+                        kind: export.kind,
+                        internal: export.internal,
+                        line: export.line,
+                        col: export.col,
+                        explanation: None,
+                        span: (span.start, span.end),
+                        edit,
+                    },
+                );
         }
     }
     profile.record("build unused file/export issues", issue_started);

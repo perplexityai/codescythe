@@ -5,7 +5,7 @@ mod fix;
 pub use analyze::{
     Analysis, AnalysisOptions, AnalysisSummary, ConfigDoctorResult, ConfigDoctorWarning, Counters,
     ExplainExportRequest, ExplainExportResult, ExplainExportStatus, ExplanationReason,
-    ExplanationReasonCode, ExportExplanation, FileIssue, IgnoredUnresolvedImportSample,
+    ExplanationReasonCode, ExportEdit, ExportExplanation, FileIssue, IgnoredUnresolvedImportSample,
     IgnoredUnresolvedImportsByPattern, ImportConflict, ImportConflictEdge, ImportConflictResult,
     ImportConflictRoute, InternalExportTestUsage, Issues, QueryDiagnostics, QueryEdge,
     QueryEdgeKind, QueryGraph, QueryKind, QueryNode, QueryNodeKind, QueryPath, QueryRequest,

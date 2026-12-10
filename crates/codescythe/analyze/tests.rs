@@ -662,6 +662,41 @@ fn internal_exports_used_by_tests_are_kept_alive() {
 }
 
 #[test]
+fn multiline_internal_jsdoc_marks_export_internal() {
+    let analysis = analyze_inline_project(&[
+        ("src/entry.ts", "console.log('entry');\n"),
+        (
+            "src/internal.ts",
+            "/**\n * @internal\n * Shared with tests.\n */\nexport const helper = 1;\n",
+        ),
+        (
+            "src/internal.test.ts",
+            "import { helper } from './internal';\nconsole.log(helper);\n",
+        ),
+    ]);
+
+    assert_no_unused_export(&analysis, "src/internal.ts", "helper");
+}
+
+#[test]
+fn expected_unused_files_keep_internal_exports_alive() {
+    let analysis = analyze_inline_project(&[
+        ("src/entry.ts", "console.log('entry');\n"),
+        (
+            "src/internal.ts",
+            "/** @internal */\nexport const helper = 1;\nexport const regular = 2;\n",
+        ),
+        (
+            "src/staged.ts",
+            "// codescythe-expect-error unused-file -- staged\nimport { helper, regular } from './internal';\nconsole.log(helper, regular);\n",
+        ),
+    ]);
+
+    assert_no_unused_export(&analysis, "src/internal.ts", "helper");
+    assert_unused_export(&analysis, "src/internal.ts", "regular");
+}
+
+#[test]
 fn internal_annotations_on_local_declarations_apply_to_later_exports() {
     let analysis = analyze_inline_project(&[
         ("src/entry.ts", "console.log('entry');\n"),

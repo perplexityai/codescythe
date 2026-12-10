@@ -205,9 +205,10 @@ fn internal_annotation_starts(source: &str, comments: &[Comment]) -> BTreeSet<u3
 }
 
 fn jsdoc_starts_with_internal(text: &str) -> bool {
-    let text = text.trim();
-    let text = text.strip_prefix('*').map(str::trim_start).unwrap_or(text);
-    text.starts_with("@internal")
+    // Skip the leading `*` of `/**` and of each continuation line, so
+    // `/**\n * @internal\n */` counts the same as `/** @internal */`.
+    text.trim_start_matches(|c: char| c == '*' || c.is_whitespace())
+        .starts_with("@internal")
 }
 
 fn import_conflict_suppression_starts(source: &str, comments: &[Comment]) -> BTreeSet<u32> {
@@ -315,6 +316,17 @@ pub(super) struct FileData {
     pub(super) expects_unused_file: bool,
 }
 
+/// How to drop an export while keeping the binding it exports.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Unexport {
+    /// Remove the `export` (or `export default`) keyword span before a declaration.
+    Keyword(Span),
+    /// Remove one specifier from an `export { ... }` list.
+    Specifier(Span),
+    /// No partial edit; only the whole statement can go.
+    Statement,
+}
+
 #[derive(Debug, Clone)]
 pub(super) struct ExportInfo {
     pub(super) kind: ExportKind,
@@ -324,6 +336,7 @@ pub(super) struct ExportInfo {
     pub(super) line: usize,
     pub(super) col: usize,
     pub(super) remove_span: Span,
+    pub(super) unexport: Unexport,
     pub(super) reexport_source: Option<String>,
     pub(super) reexport_name: Option<String>,
     pub(super) namespace_source: Option<String>,
@@ -447,6 +460,7 @@ impl FileVisitor {
         local_name: Option<String>,
         name_span: Span,
         remove_span: Span,
+        unexport: Unexport,
     ) {
         self.exports.insert(
             name,
@@ -458,6 +472,7 @@ impl FileVisitor {
                 line: 0,
                 col: 0,
                 remove_span,
+                unexport,
                 reexport_source: None,
                 reexport_name: None,
                 namespace_source: None,
@@ -474,6 +489,7 @@ impl FileVisitor {
         internal: bool,
         name_span: Span,
         remove_span: Span,
+        unexport: Unexport,
     ) {
         self.exports.insert(
             exported,
@@ -485,6 +501,7 @@ impl FileVisitor {
                 line: 0,
                 col: 0,
                 remove_span,
+                unexport,
                 reexport_source: Some(source),
                 reexport_name: Some(local),
                 namespace_source: None,
@@ -615,6 +632,7 @@ impl<'a> Visit<'a> for FileVisitor {
                     declaration_internal,
                     specifier.exported.span(),
                     declaration.span,
+                    Unexport::Specifier(specifier.span),
                 );
             }
         } else {
@@ -622,6 +640,7 @@ impl<'a> Visit<'a> for FileVisitor {
                 self.add_declaration_exports(
                     inner,
                     declaration.span,
+                    Unexport::Keyword(Span::new(declaration.span.start, inner.span().start)),
                     declaration_kind,
                     declaration_internal || self.has_internal_annotation(inner.span()),
                 );
@@ -636,6 +655,7 @@ impl<'a> Visit<'a> for FileVisitor {
                     Some(local),
                     specifier.exported.span(),
                     declaration.span,
+                    Unexport::Specifier(specifier.span),
                 );
             }
         }
@@ -644,14 +664,22 @@ impl<'a> Visit<'a> for FileVisitor {
 
     fn visit_export_default_declaration(&mut self, declaration: &ExportDefaultDeclaration<'a>) {
         let local_name = match &declaration.declaration {
-            ExportDefaultDeclarationKind::FunctionDeclaration(function) => {
-                function.id.as_ref().map(|id| id.name.as_str().to_string())
-            }
-            ExportDefaultDeclarationKind::ClassDeclaration(class) => {
-                class.id.as_ref().map(|id| id.name.as_str().to_string())
-            }
+            ExportDefaultDeclarationKind::FunctionDeclaration(function) => function
+                .id
+                .as_ref()
+                .map(|id| (id.name.as_str().to_string(), function.span.start)),
+            ExportDefaultDeclarationKind::ClassDeclaration(class) => class
+                .id
+                .as_ref()
+                .map(|id| (id.name.as_str().to_string(), class.span.start)),
             _ => None,
         };
+        let unexport = local_name
+            .as_ref()
+            .map_or(Unexport::Statement, |(_, start)| {
+                Unexport::Keyword(Span::new(declaration.span.start, *start))
+            });
+        let local_name = local_name.map(|(name, _)| name);
         self.add_export(
             "default".to_string(),
             ExportKind::Value,
@@ -659,6 +687,7 @@ impl<'a> Visit<'a> for FileVisitor {
             local_name,
             declaration.span,
             declaration.span,
+            unexport,
         );
         walk::walk_export_default_declaration(self, declaration);
     }
@@ -677,6 +706,7 @@ impl<'a> Visit<'a> for FileVisitor {
                     line: 0,
                     col: 0,
                     remove_span: declaration.span,
+                    unexport: Unexport::Statement,
                     reexport_source: None,
                     reexport_name: None,
                     namespace_source: Some(source),
@@ -773,6 +803,7 @@ impl FileVisitor {
         &mut self,
         declaration: &Declaration<'_>,
         remove_span: Span,
+        unexport: Unexport,
         default_kind: ExportKind,
         internal: bool,
     ) {
@@ -789,6 +820,7 @@ impl FileVisitor {
                             Some(name),
                             declarator.id.span(),
                             remove_span,
+                            unexport,
                         );
                     }
                 }
@@ -802,6 +834,7 @@ impl FileVisitor {
                         Some(id.name.as_str().to_string()),
                         id.span,
                         remove_span,
+                        unexport,
                     );
                 }
             }
@@ -814,6 +847,7 @@ impl FileVisitor {
                         Some(id.name.as_str().to_string()),
                         id.span,
                         remove_span,
+                        unexport,
                     );
                 }
             }
@@ -825,6 +859,7 @@ impl FileVisitor {
                     Some(alias.id.name.as_str().to_string()),
                     alias.id.span,
                     remove_span,
+                    unexport,
                 );
             }
             Declaration::TSInterfaceDeclaration(interface) => {
@@ -835,6 +870,7 @@ impl FileVisitor {
                     Some(interface.id.name.as_str().to_string()),
                     interface.id.span,
                     remove_span,
+                    unexport,
                 );
             }
             Declaration::TSEnumDeclaration(enumeration) => {
@@ -845,6 +881,7 @@ impl FileVisitor {
                     Some(enumeration.id.name.as_str().to_string()),
                     enumeration.id.span,
                     remove_span,
+                    unexport,
                 );
             }
             Declaration::TSModuleDeclaration(module) => {
@@ -856,6 +893,7 @@ impl FileVisitor {
                         Some(name),
                         module.span,
                         remove_span,
+                        unexport,
                     );
                 }
             }
