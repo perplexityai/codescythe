@@ -9,9 +9,16 @@ _HOSTS = [
     "windows_x86_64",
 ]
 
+_BOOTSTRAP_STAGES = [
+    "stage3",
+    "stage2",
+    "stage1",
+]
+
 def _llvm_toolchains(target):
     return [
-        Label("@llvm_toolchains//:bootstrap_%s_to_%s" % (host, target))
+        Label("@llvm_toolchains//:%s_%s_to_%s" % (stage, host, target))
+        for stage in _BOOTSTRAP_STAGES
         for host in _HOSTS
     ] + [
         Label("@llvm_toolchains//:%s_to_%s" % (host, target))
