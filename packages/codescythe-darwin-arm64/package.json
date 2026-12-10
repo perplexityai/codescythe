@@ -1,6 +1,6 @@
 {
   "name": "codescythe-darwin-arm64",
-  "version": "0.11.5",
+  "version": "0.12.0",
   "description": "Codescythe native binding for Darwin arm64",
   "license": "Apache-2.0",
   "repository": {
