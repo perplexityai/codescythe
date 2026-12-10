@@ -61,6 +61,11 @@ Supported config fields are `entry`, `project`, `testFilePatterns`, `ignore`,
 `ignoreExportsUsedInFile`. Codescythe automatically discovers `.gitignore` files
 in every traversed directory.
 
+`ignoreExportsUsedInFile` accepts `true`/`false` or an object that picks export
+kinds. `{ "type": true }` keeps in-file-used types, interfaces, enums, and
+namespaces exported (for example, a hook's options type) while still reporting
+runtime exports that only their own file uses.
+
 Files matching `testFilePatterns` are treated as leaf files. By default this
 includes `**/*.test.*`: those files are kept out of production usage marking,
 but `--fix` can remove them when they import a project file or export that

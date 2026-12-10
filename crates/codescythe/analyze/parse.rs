@@ -373,6 +373,8 @@ struct FileVisitor {
     suppressed_import_conflict_preload_sources: BTreeSet<String>,
     local_references: BTreeSet<String>,
     local_internal_declarations: BTreeSet<String>,
+    local_type_declarations: BTreeSet<String>,
+    local_value_declarations: BTreeSet<String>,
     internal_annotation_starts: BTreeSet<u32>,
     import_conflict_suppression_starts: BTreeSet<u32>,
     import_conflict_preload_suppression_starts: BTreeSet<u32>,
@@ -404,6 +406,8 @@ impl FileVisitor {
             suppressed_import_conflict_preload_sources: BTreeSet::new(),
             local_references: BTreeSet::new(),
             local_internal_declarations: BTreeSet::new(),
+            local_type_declarations: BTreeSet::new(),
+            local_value_declarations: BTreeSet::new(),
             internal_annotation_starts,
             import_conflict_suppression_starts,
             import_conflict_preload_suppression_starts,
@@ -418,6 +422,16 @@ impl FileVisitor {
                 .is_some_and(|local| self.local_internal_declarations.contains(local))
             {
                 export.internal = true;
+            }
+            // `export { Props }` carries no `type` keyword, so the specifier
+            // alone reports a value. Merged declarations stay values.
+            if export.reexport_source.is_none()
+                && export.local_name.as_ref().is_some_and(|local| {
+                    self.local_type_declarations.contains(local)
+                        && !self.local_value_declarations.contains(local)
+                })
+            {
+                export.kind = ExportKind::Type;
             }
         }
 
@@ -785,6 +799,16 @@ impl<'a> Visit<'a> for FileVisitor {
             let mut names = Vec::new();
             collect_declaration_names(declaration, &mut names);
             self.local_internal_declarations.extend(names);
+        }
+        let mut names = Vec::new();
+        collect_declaration_names(declaration, &mut names);
+        if matches!(
+            declaration,
+            Declaration::TSTypeAliasDeclaration(_) | Declaration::TSInterfaceDeclaration(_)
+        ) {
+            self.local_type_declarations.extend(names);
+        } else {
+            self.local_value_declarations.extend(names);
         }
         walk::walk_declaration(self, declaration);
     }

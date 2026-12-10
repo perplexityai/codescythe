@@ -4,6 +4,8 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::analyze::ExportKind;
+
 const SCHEMA: &str = include_str!("codescythe.schema.json");
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -24,7 +26,7 @@ pub struct CodescytheConfig {
     pub aliases: BTreeMap<String, Vec<String>>,
     pub unresolved_imports: UnresolvedImportsConfig,
     pub include_entry_exports: bool,
-    pub ignore_exports_used_in_file: bool,
+    pub ignore_exports_used_in_file: IgnoreExportsUsedInFile,
 }
 
 impl Default for CodescytheConfig {
@@ -37,9 +39,50 @@ impl Default for CodescytheConfig {
             aliases: BTreeMap::new(),
             unresolved_imports: UnresolvedImportsConfig::default(),
             include_entry_exports: false,
-            ignore_exports_used_in_file: false,
+            ignore_exports_used_in_file: IgnoreExportsUsedInFile::default(),
         }
     }
+}
+
+/// `true`/`false` applies to every export; the object form picks export kinds,
+/// so a project can keep type-only helpers exported while still pruning
+/// runtime exports that are only used in their own file.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum IgnoreExportsUsedInFile {
+    All(bool),
+    ByKind(IgnoreExportsUsedInFileByKind),
+}
+
+impl Default for IgnoreExportsUsedInFile {
+    fn default() -> Self {
+        Self::All(false)
+    }
+}
+
+impl IgnoreExportsUsedInFile {
+    pub fn applies_to(self, kind: ExportKind) -> bool {
+        match self {
+            Self::All(enabled) => enabled,
+            Self::ByKind(by_kind) => match kind {
+                ExportKind::Type => by_kind.r#type,
+                ExportKind::Value => by_kind.value,
+            },
+        }
+    }
+}
+
+impl From<bool> for IgnoreExportsUsedInFile {
+    fn from(enabled: bool) -> Self {
+        Self::All(enabled)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct IgnoreExportsUsedInFileByKind {
+    pub r#type: bool,
+    pub value: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

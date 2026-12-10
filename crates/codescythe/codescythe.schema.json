@@ -57,8 +57,28 @@
       "default": false
     },
     "ignoreExportsUsedInFile": {
-      "description": "Do not report exported symbols that are referenced in their declaring file.",
-      "type": "boolean",
+      "description": "Do not report exported symbols that are referenced in their declaring file. Use an object to apply this only to some export kinds.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "description": "Type aliases, interfaces, enums, namespaces, and `export type` specifiers.",
+              "type": "boolean",
+              "default": false
+            },
+            "value": {
+              "description": "Runtime exports such as functions, classes, and variables.",
+              "type": "boolean",
+              "default": false
+            }
+          }
+        }
+      ],
       "default": false
     }
   },
