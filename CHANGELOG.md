@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/perplexityai/codescythe/compare/codescythe_cli_v0.11.5...codescythe_cli_v0.12.0) (2026-12-10)
+
+
+### Features
+
+* **config:** scope ignoreExportsUsedInFile to export kinds ([#141](https://github.com/perplexityai/codescythe/issues/141)) ([77478ea](https://github.com/perplexityai/codescythe/commit/77478eabc65b5cabaf435efea93208cf5f70fedf))
+
 ## [0.11.5](https://github.com/perplexityai/codescythe/compare/codescythe_cli_v0.11.4...codescythe_cli_v0.11.5) (2026-12-10)
 
 
