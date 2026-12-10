@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.4](https://github.com/perplexityai/codescythe/compare/codescythe_cli_v0.11.3...codescythe_cli_v0.11.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* **ci:** run functional tests on pull requests ([#131](https://github.com/perplexityai/codescythe/issues/131)) ([173bcdd](https://github.com/perplexityai/codescythe/commit/173bcddee0c33e8386e172b6fcb1805bf79ea53c))
+* **ci:** skip published BCR versions and report token errors ([#132](https://github.com/perplexityai/codescythe/issues/132)) ([3e2e84b](https://github.com/perplexityai/codescythe/commit/3e2e84bca3238da6905febd4fb34ac9f3dcebb09))
+* keep declarations the file still uses when removing exports ([#135](https://github.com/perplexityai/codescythe/issues/135)) ([92b0c1e](https://github.com/perplexityai/codescythe/commit/92b0c1ee825d417894202da995cf9b1756f7af4f))
+
 ## [0.11.3](https://github.com/perplexityai/codescythe/compare/codescythe_cli_v0.11.2...codescythe_cli_v0.11.3) (2026-11-03)
 
 
