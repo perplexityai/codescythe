@@ -137,6 +137,14 @@ Use `--explain-export <file>:<symbol>` to ask why one export is dead or alive:
 codescythe --explain-export src/constants.ts:getServerId
 ```
 
+Use `--explain-exports <path>` to explain every export of every project file at
+or under a file or directory in one analysis pass. It exits 0 because the result
+is a report, and JSON output carries the results in `explainExports`:
+
+```sh
+codescythe --json --explain-exports src/components/
+```
+
 Use `doctor` to check config risk before running destructive fixes:
 
 ```sh

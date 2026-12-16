@@ -24,7 +24,10 @@ pub use resolver::{
 };
 
 use discovery::{discover_entry_files, discover_project_files, discover_test_file_indexes};
-use explain::{add_export_explanations, build_export_usage_index, explain_requested_export};
+use explain::{
+    add_export_explanations, build_export_usage_index, explain_exports_under,
+    explain_requested_export,
+};
 use graph::{
     discover_live_test_support_files, discover_removable_test_files, internal_export_target,
     mark_all_exports, mark_glob_import, mark_internal_exports_used_by_tests, mark_member_import,
@@ -89,6 +92,7 @@ pub struct AnalysisOptions {
     pub retain_ignored_unresolved: bool,
     pub config_path: Option<PathBuf>,
     pub explain_export: Option<ExplainExportRequest>,
+    pub explain_exports: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -106,6 +110,8 @@ pub struct Analysis {
     pub internal_exports_used_by_tests: Vec<InternalExportTestUsage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub explain_export: Option<ExplainExportResult>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub explain_exports: Option<Vec<ExplainExportResult>>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1020,7 +1026,8 @@ pub fn analyze_path(
     let internal_exports_used_by_tests = internal_test_usages_report(&files, internal_test_usages);
 
     let export_usage = profile.time("build export usage explanations", || {
-        if options.verbose || options.explain_export.is_some() {
+        if options.verbose || options.explain_export.is_some() || options.explain_exports.is_some()
+        {
             Ok(Some(build_export_usage_index(
                 &mut files,
                 &module_resolver,
@@ -1050,6 +1057,22 @@ pub fn analyze_path(
         if let Some(request) = &options.explain_export {
             Ok(Some(explain_requested_export(
                 request,
+                &mut files,
+                &issues,
+                &effective_used_files,
+                export_usage.as_ref(),
+                &alias_mappings,
+                &ignored_unresolved_imports_by_pattern,
+            )?))
+        } else {
+            Ok(None)
+        }
+    })?;
+
+    let explain_exports = profile.time("explain exports under path", || {
+        if let Some(selector) = &options.explain_exports {
+            Ok(Some(explain_exports_under(
+                selector,
                 &mut files,
                 &issues,
                 &effective_used_files,
@@ -1132,5 +1155,6 @@ pub fn analyze_path(
         source_alias_ignore_warnings,
         internal_exports_used_by_tests,
         explain_export,
+        explain_exports,
     })
 }

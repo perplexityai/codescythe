@@ -363,6 +363,79 @@ pub(super) fn explain_requested_export(
     })
 }
 
+/// Symbol reported for a matched file that fails to parse, so a bulk report
+/// never drops a file silently.
+pub(super) const UNPARSEABLE_FILE_SYMBOL: &str = "*";
+
+/// Explains every export of every project file at or under `selector`, using
+/// the usage index built once for the whole analysis.
+pub(super) fn explain_exports_under(
+    selector: &str,
+    files: &mut FileCache,
+    issues: &Issues,
+    used_files: &UsedFiles,
+    usage: Option<&ExportUsageIndex>,
+    aliases: &[AliasMapping],
+    ignored: &BTreeMap<String, IgnoredUnresolvedImportsByPattern>,
+) -> Result<Vec<ExplainExportResult>> {
+    let prefix = explain_selector_prefix(&files.cwd, selector);
+    let mut matched = (0..files.paths.len())
+        .map(|index| (files.relative(index), index))
+        .filter(|(relative, _)| {
+            prefix.is_empty()
+                || relative == &prefix
+                || relative
+                    .strip_prefix(prefix.as_str())
+                    .is_some_and(|rest| rest.starts_with('/'))
+        })
+        .collect::<Vec<_>>();
+    if matched.is_empty() {
+        anyhow::bail!("--explain-exports {selector:?} matched no project files");
+    }
+    matched.sort();
+
+    let mut results = Vec::new();
+    for (relative, index) in matched {
+        let symbols = match files.try_get(index) {
+            Ok(file) => file.exports.keys().cloned().collect::<Vec<_>>(),
+            Err(_) => vec![UNPARSEABLE_FILE_SYMBOL.to_string()],
+        };
+        for symbol in symbols {
+            results.push(explain_requested_export(
+                &ExplainExportRequest {
+                    file: relative.clone(),
+                    symbol,
+                },
+                files,
+                issues,
+                used_files,
+                usage,
+                aliases,
+                ignored,
+            )?);
+        }
+    }
+    Ok(results)
+}
+
+fn explain_selector_prefix(cwd: &Path, selector: &str) -> String {
+    let path = Path::new(selector);
+    let relative = if path.is_absolute() {
+        path.strip_prefix(cwd).unwrap_or(path)
+    } else {
+        path
+    };
+    let normalized = relative.to_string_lossy().replace('\\', "/");
+    let mut prefix = normalized.as_str();
+    while let Some(rest) = prefix.strip_prefix("./") {
+        prefix = rest;
+    }
+    if prefix == "." {
+        prefix = "";
+    }
+    prefix.trim_end_matches('/').to_string()
+}
+
 fn export_explanation(
     files: &FileCache,
     index: usize,

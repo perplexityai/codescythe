@@ -39,6 +39,10 @@ struct Args {
 
     #[arg(long)]
     explain_export: Option<String>,
+
+    /// Explain every export of every project file at or under PATH in one analysis pass
+    #[arg(long, value_name = "PATH", conflicts_with = "explain_export")]
+    explain_exports: Option<String>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -208,9 +212,23 @@ fn run() -> Result<bool> {
         codescythe::AnalysisOptions {
             verbose: args.verbose || explain_export.is_some(),
             explain_export,
+            explain_exports: args.explain_exports.clone(),
             ..codescythe::AnalysisOptions::default()
         },
     )?;
+    if args.explain_exports.is_some() {
+        // A bulk explanation is a report: dead exports are data, not a failed run.
+        if args.json {
+            let started = start_profile_timer();
+            println!("{}", serde_json::to_string(&analysis)?);
+            print_profile_stage("json serialization", started);
+        } else {
+            for result in analysis.explain_exports.iter().flatten() {
+                print_explain_export_result(result);
+            }
+        }
+        return Ok(false);
+    }
     if args.explain_export.is_some() && !args.json {
         print_explain_export(&analysis);
         return Ok(!matches!(
@@ -501,9 +519,12 @@ fn reason_text(reason: &codescythe::ExplanationReason) -> String {
 }
 
 fn print_explain_export(analysis: &codescythe::Analysis) {
-    let Some(result) = &analysis.explain_export else {
-        return;
-    };
+    if let Some(result) = &analysis.explain_export {
+        print_explain_export_result(result);
+    }
+}
+
+fn print_explain_export_result(result: &codescythe::ExplainExportResult) {
     println!(
         "{}:{} is {:?}: {}",
         result.exporting_file,

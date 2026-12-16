@@ -955,6 +955,43 @@ fn cli_explains_exports_and_doctors_config() {
         "#workspace/frontend/**"
     );
 
+    // Bulk explanations are a report, so dead exports must not fail the run.
+    let bulk_output = Command::new(&cli)
+        .args([
+            "-C",
+            path_arg(&fixture),
+            "--json",
+            "--explain-exports",
+            "src/",
+        ])
+        .output()
+        .expect("failed to run codescythe bulk explain");
+    assert_eq!(
+        bulk_output.status.code(),
+        Some(0),
+        "{}",
+        output_text(&bulk_output)
+    );
+    let bulk: Value =
+        serde_json::from_slice(&bulk_output.stdout).expect("bulk explain stdout should be JSON");
+    let statuses = bulk["explainExports"]
+        .as_array()
+        .expect("explainExports should be an array")
+        .iter()
+        .map(|result| {
+            format!(
+                "{}:{}={}",
+                result["exportingFile"].as_str().unwrap(),
+                result["symbol"].as_str().unwrap(),
+                result["status"].as_str().unwrap()
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        statuses,
+        ["src/module.ts:dead=dead", "src/module.ts:used=alive"]
+    );
+
     let doctor_output = Command::new(&cli)
         .args(["doctor", "-C", path_arg(&fixture), "--json"])
         .output()
