@@ -1126,6 +1126,14 @@ const pages: Page[] = [
           ' shows how to read each field.',
         ),
         h(CodeBlock, null, `npx codescythe --explain-export src/constants.ts:getServerId`),
+        h(
+          'p',
+          null,
+          'Use ',
+          h('code', null, '--explain-exports <path>'),
+          ' on the Rust CLI to explain every export of every project file at or under a file or directory in a single analysis pass. Because the output is a report rather than a gate, it exits 0 even when dead exports exist.',
+        ),
+        h(CodeBlock, null, `codescythe --json --explain-exports src/components/`),
       ),
       h(
         PageSection,
@@ -1691,6 +1699,21 @@ npx codescythe --json --explain-export src/constants.ts:oldFlag`),
     }
   }
 }`),
+        h(
+          'p',
+          null,
+          'For bulk reporting across a file or directory, pass ',
+          h('code', null, '--explain-exports <path>'),
+          ' (mutually exclusive with ',
+          h('code', null, '--explain-export'),
+          '). It matches on path segments, returns an error if no project files match, emits a single ',
+          h('code', null, '*'),
+          ' entry for any unparseable file, exits 0 even when dead exports are present, and returns the array of explanations under ',
+          h('code', null, 'explainExports'),
+          ' in JSON output.',
+        ),
+        h(CodeBlock, null, `codescythe --explain-exports src/components/
+codescythe --json --explain-exports src/components/`),
         h(FieldTable, {
           rows: [
             { field: 'status', purpose: 'Decision', type: 'enum', values: 'alive | dead | fileUnused | fileNotFound | symbolNotExported', notes: 'Alive exports are kept; dead exports can be removed if no safety guard blocks the edit.' },
