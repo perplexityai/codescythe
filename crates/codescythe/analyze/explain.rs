@@ -12,6 +12,7 @@ pub(super) fn build_export_usage_index(
     used_files: &UsedFiles,
     entry_indexes: &HashSet<usize>,
     test_file_indexes: &TestFiles,
+    target_filter: Option<&HashSet<usize>>,
 ) -> Result<ExportUsageIndex> {
     let mut usage = ExportUsageIndex::default();
     for index in 0..files.paths.len() {
@@ -44,6 +45,7 @@ pub(super) fn build_export_usage_index(
                     skip_reason = None;
                     add_export_usage(
                         &mut usage,
+                        target_filter,
                         internal_target,
                         &internal_name,
                         &file.relative,
@@ -57,6 +59,7 @@ pub(super) fn build_export_usage_index(
                 };
                 add_export_usage(
                     &mut usage,
+                    target_filter,
                     target,
                     imported,
                     &file.relative,
@@ -82,6 +85,7 @@ pub(super) fn build_export_usage_index(
                     skip_reason = None;
                     add_export_usage(
                         &mut usage,
+                        target_filter,
                         internal_target,
                         &internal_name,
                         &file.relative,
@@ -93,6 +97,7 @@ pub(super) fn build_export_usage_index(
                 }
                 add_export_usage(
                     &mut usage,
+                    target_filter,
                     target,
                     member,
                     &file.relative,
@@ -109,6 +114,7 @@ pub(super) fn build_export_usage_index(
             {
                 add_export_usage(
                     &mut usage,
+                    target_filter,
                     target,
                     name,
                     &file.relative,
@@ -125,6 +131,7 @@ pub(super) fn build_export_usage_index(
                     files,
                     resolver,
                     &mut usage,
+                    target_filter,
                     target,
                     &file.relative,
                     source,
@@ -141,6 +148,7 @@ pub(super) fn build_export_usage_index(
                     files,
                     resolver,
                     &mut usage,
+                    target_filter,
                     target,
                     &file.relative,
                     source,
@@ -158,6 +166,7 @@ fn add_all_export_usage(
     files: &mut FileCache,
     resolver: &ModuleResolver,
     usage: &mut ExportUsageIndex,
+    target_filter: Option<&HashSet<usize>>,
     target: usize,
     importer: &str,
     specifier: &str,
@@ -165,6 +174,11 @@ fn add_all_export_usage(
     skip_reason: Option<ExplanationReasonCode>,
     internal_test_reason: Option<ExplanationReasonCode>,
 ) -> Result<()> {
+    if skip_reason != Some(TEST_FILE_LEAF_REASON)
+        && target_filter.is_some_and(|filter| !filter.contains(&target))
+    {
+        return Ok(());
+    }
     let export_names = files
         .try_get(target)
         .map(|file| file.exports.keys().cloned().collect::<Vec<_>>())
@@ -186,6 +200,7 @@ fn add_all_export_usage(
         }
         add_export_usage(
             usage,
+            target_filter,
             target,
             &export_name,
             importer,
@@ -199,6 +214,7 @@ fn add_all_export_usage(
 
 fn add_export_usage(
     usage: &mut ExportUsageIndex,
+    target_filter: Option<&HashSet<usize>>,
     target: usize,
     symbol: &str,
     importer: &str,
@@ -206,6 +222,9 @@ fn add_export_usage(
     reason: ExplanationReasonCode,
     skip_reason: Option<ExplanationReasonCode>,
 ) {
+    if target_filter.is_some_and(|filter| !filter.contains(&target)) {
+        return;
+    }
     let key = (target, symbol.to_string());
     if let Some(skip_reason) = skip_reason {
         usage
@@ -238,20 +257,21 @@ pub(super) fn add_export_explanations(
     aliases: &[AliasMapping],
     ignored: &BTreeMap<String, IgnoredUnresolvedImportsByPattern>,
 ) {
+    let compiled_ignored = CompiledIgnoredUnresolved::new(ignored);
     for (relative, exports) in &mut issues.exports {
         let Some(index) = files.index_by_relative(relative) else {
             continue;
         };
+        let ignored_for_file = compiled_ignored.for_file(relative, aliases);
         for issue in exports.values_mut() {
             issue.explanation = Some(export_explanation(
-                files,
+                relative,
                 index,
                 &issue.symbol,
                 issue.internal,
                 used_files,
                 usage,
-                aliases,
-                ignored,
+                ignored_for_file.clone(),
             ));
         }
     }
@@ -303,23 +323,145 @@ pub(super) fn explain_requested_export(
     let internal = export.internal;
 
     let usage = usage.expect("export usage is built when explain_export is requested");
-    let explanation = export_explanation(
-        files,
+    let compiled_ignored = CompiledIgnoredUnresolved::new(ignored);
+    let ignored_for_file = compiled_ignored.for_file(&request.file, aliases);
+    Ok(build_export_result(
+        &request.file,
         index,
         &request.symbol,
         internal,
+        issues,
         used_files,
         usage,
-        aliases,
-        ignored,
+        ignored_for_file,
+    ))
+}
+
+/// Symbol reported for a matched file that fails to parse, so a bulk report
+/// never drops a file silently.
+pub(super) const UNPARSEABLE_FILE_SYMBOL: &str = "*";
+
+/// Resolves all project files at or under `selector` in deterministic sorted order.
+pub(super) fn select_files_under(files: &FileCache, selector: &str) -> Result<Vec<(String, usize)>> {
+    let prefix = explain_selector_prefix(&files.cwd, selector)?;
+    let mut matched = (0..files.paths.len())
+        .map(|index| (files.relative(index), index))
+        .filter(|(relative, _)| {
+            prefix.is_empty()
+                || relative == &prefix
+                || relative
+                    .strip_prefix(prefix.as_str())
+                    .is_some_and(|rest| rest.starts_with('/'))
+        })
+        .collect::<Vec<_>>();
+    if matched.is_empty() {
+        anyhow::bail!("--explain-exports {selector:?} matched no project files");
+    }
+    matched.sort();
+    Ok(matched)
+}
+
+/// Explains every export of every matched project file using the usage index
+/// built once for the whole analysis.
+pub(super) fn explain_exports_under(
+    matched: &[(String, usize)],
+    files: &mut FileCache,
+    issues: &Issues,
+    used_files: &UsedFiles,
+    usage: Option<&ExportUsageIndex>,
+    aliases: &[AliasMapping],
+    ignored: &BTreeMap<String, IgnoredUnresolvedImportsByPattern>,
+) -> Result<Vec<ExplainExportResult>> {
+    let usage = usage.expect("export usage is built when explain_exports is requested");
+    let compiled_ignored = CompiledIgnoredUnresolved::new(ignored);
+    let mut results = Vec::new();
+    for (relative, index) in matched {
+        let ignored_for_file = compiled_ignored.for_file(relative, aliases);
+        match files.try_get(*index) {
+            Ok(file) => {
+                let exports = file
+                    .exports
+                    .iter()
+                    .map(|(symbol, info)| (symbol.clone(), info.internal))
+                    .collect::<Vec<_>>();
+                for (symbol, internal) in exports {
+                    results.push(build_export_result(
+                        relative,
+                        *index,
+                        &symbol,
+                        internal,
+                        issues,
+                        used_files,
+                        usage,
+                        ignored_for_file.clone(),
+                    ));
+                }
+            }
+            Err(error) => {
+                results.push(ExplainExportResult {
+                    exporting_file: relative.clone(),
+                    symbol: UNPARSEABLE_FILE_SYMBOL.to_string(),
+                    status: ExplainExportStatus::FileUnused,
+                    reason: ExplanationReason::with_detail(
+                        ExplanationReasonCode::FileUnparseable,
+                        error,
+                    ),
+                    explanation: None,
+                });
+            }
+        }
+    }
+    Ok(results)
+}
+
+fn explain_selector_prefix(cwd: &Path, selector: &str) -> Result<String> {
+    if selector.trim().is_empty() {
+        anyhow::bail!("--explain-exports selector must not be empty");
+    }
+    let slash_normalized = selector.replace('\\', "/");
+    let raw = Path::new(&slash_normalized);
+    let resolved = if raw.is_absolute() {
+        normalize_path(raw)
+    } else {
+        normalize_path(&cwd.join(raw))
+    };
+    let relative = resolved.strip_prefix(cwd).map_err(|_| {
+        anyhow::anyhow!("--explain-exports {selector:?} is outside project root")
+    })?;
+    Ok(relative
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_string())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_export_result(
+    relative: &str,
+    index: usize,
+    symbol: &str,
+    internal: bool,
+    issues: &Issues,
+    used_files: &UsedFiles,
+    usage: &ExportUsageIndex,
+    ignored_for_file: Vec<IgnoredUnresolvedImportSample>,
+) -> ExplainExportResult {
+    let explanation = export_explanation(
+        relative,
+        index,
+        symbol,
+        internal,
+        used_files,
+        usage,
+        ignored_for_file,
     );
     let status = if issues
         .exports
-        .get(&request.file)
-        .is_some_and(|exports| exports.contains_key(&request.symbol))
+        .get(relative)
+        .is_some_and(|exports| exports.contains_key(symbol))
     {
         ExplainExportStatus::Dead
-    } else if issues.files.contains_key(&request.file) {
+    } else if issues.files.contains_key(relative) {
         ExplainExportStatus::FileUnused
     } else {
         ExplainExportStatus::Alive
@@ -354,24 +496,25 @@ pub(super) fn explain_requested_export(
         }
     };
 
-    Ok(ExplainExportResult {
-        exporting_file: request.file.clone(),
-        symbol: request.symbol.clone(),
+    ExplainExportResult {
+        exporting_file: relative.to_string(),
+        symbol: symbol.to_string(),
         status,
         reason,
         explanation: Some(explanation),
-    })
+    }
 }
 
 fn export_explanation(
-    files: &FileCache,
+    relative: &str,
     index: usize,
     symbol: &str,
     internal: bool,
     used_files: &UsedFiles,
     usage: &ExportUsageIndex,
-    aliases: &[AliasMapping],
-    ignored: &BTreeMap<String, IgnoredUnresolvedImportsByPattern>,
+    ignored_unresolved_imports_that_might_have_pointed_at_this_file: Vec<
+        IgnoredUnresolvedImportSample,
+    >,
 ) -> ExportExplanation {
     let mut importers_considered = usage
         .considered
@@ -390,47 +533,76 @@ fn export_explanation(
     importers_skipped.dedup();
 
     ExportExplanation {
-        exporting_file: files.relative(index),
+        exporting_file: relative.to_string(),
         symbol: symbol.to_string(),
         internal,
         file_reachable: used_files.contains(&index),
         importers_considered,
         importers_skipped,
-        ignored_unresolved_imports_that_might_have_pointed_at_this_file:
-            ignored_unresolved_for_file(&files.relative(index), aliases, ignored),
+        ignored_unresolved_imports_that_might_have_pointed_at_this_file,
     }
 }
 
-fn ignored_unresolved_for_file(
-    relative: &str,
-    aliases: &[AliasMapping],
-    ignored: &BTreeMap<String, IgnoredUnresolvedImportsByPattern>,
-) -> Vec<IgnoredUnresolvedImportSample> {
-    let candidates = alias_specifier_candidates(relative, aliases);
-    if candidates.is_empty() {
-        return Vec::new();
-    }
+struct CompiledIgnoredUnresolved<'a> {
+    patterns: Vec<(globset::GlobMatcher, &'a IgnoredUnresolvedImportsByPattern)>,
+    by_specifier: BTreeMap<&'a str, Vec<&'a IgnoredUnresolvedImportSample>>,
+}
 
-    let mut samples = BTreeSet::new();
-    for ignored_by_pattern in ignored.values() {
-        let Ok(pattern) = Glob::new(&ignored_by_pattern.pattern).map(|glob| glob.compile_matcher())
-        else {
-            continue;
-        };
-        let pattern_matches_candidate = candidates
-            .iter()
-            .any(|candidate| pattern.is_match(candidate.as_str()));
-        for sample in &ignored_by_pattern.samples {
-            if pattern_matches_candidate
-                || candidates
-                    .iter()
-                    .any(|candidate| sample.specifier.starts_with(candidate))
-            {
-                samples.insert(sample.clone());
+impl<'a> CompiledIgnoredUnresolved<'a> {
+    fn new(ignored: &'a BTreeMap<String, IgnoredUnresolvedImportsByPattern>) -> Self {
+        let mut patterns = Vec::with_capacity(ignored.len());
+        let mut by_specifier: BTreeMap<&'a str, Vec<&'a IgnoredUnresolvedImportSample>> =
+            BTreeMap::new();
+        for ignored_by_pattern in ignored.values() {
+            if let Ok(glob) = Glob::new(&ignored_by_pattern.pattern) {
+                patterns.push((glob.compile_matcher(), ignored_by_pattern));
+            }
+            for sample in &ignored_by_pattern.samples {
+                by_specifier
+                    .entry(sample.specifier.as_str())
+                    .or_default()
+                    .push(sample);
             }
         }
+        Self {
+            patterns,
+            by_specifier,
+        }
     }
-    samples.into_iter().collect()
+
+    fn for_file(
+        &self,
+        relative: &str,
+        aliases: &[AliasMapping],
+    ) -> Vec<IgnoredUnresolvedImportSample> {
+        let candidates = alias_specifier_candidates(relative, aliases);
+        if candidates.is_empty() {
+            return Vec::new();
+        }
+
+        let mut samples = BTreeSet::new();
+        for (matcher, ignored_by_pattern) in &self.patterns {
+            if candidates
+                .iter()
+                .any(|candidate| matcher.is_match(candidate.as_str()))
+            {
+                for sample in &ignored_by_pattern.samples {
+                    samples.insert(sample.clone());
+                }
+            }
+        }
+        for candidate in &candidates {
+            for (specifier, matched_samples) in self.by_specifier.range(candidate.as_str()..) {
+                if !specifier.starts_with(candidate.as_str()) {
+                    break;
+                }
+                for sample in matched_samples {
+                    samples.insert((*sample).clone());
+                }
+            }
+        }
+        samples.into_iter().collect()
+    }
 }
 
 pub fn ignored_unresolved_patterns_for_file(

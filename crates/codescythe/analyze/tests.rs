@@ -1754,6 +1754,237 @@ fn explain_reports_internal_test_usage_as_considered() {
 }
 
 #[test]
+fn explain_exports_reports_every_export_under_a_directory_in_one_pass() {
+    let tempdir = tempfile::tempdir().unwrap();
+    let cwd = tempdir.path();
+
+    write_file(
+        cwd,
+        "codescythe.json",
+        r#"{
+              "entry": "src/main.ts",
+              "project": "src/**/*.ts"
+            }"#,
+    );
+    write_file(
+        cwd,
+        "src/main.ts",
+        "import Button, { Icon } from './components/button';\n\
+         import * as Ns from './components/menu';\n\
+         import { other } from './components-extra';\n\
+         console.log(Button, Icon, Ns.Menu, other);\n",
+    );
+    write_file(
+        cwd,
+        "src/components/button.ts",
+        "export default 1;\nexport const Icon = 2;\nexport const Dead = 3;\n",
+    );
+    write_file(cwd, "src/components/menu.ts", "export const Menu = 1;\n");
+    // Shares the selector as a string prefix but is not under the directory.
+    write_file(cwd, "src/components-extra.ts", "export const other = 1;\n");
+
+    let config = crate::load_config(cwd, None).unwrap();
+    let analysis = analyze_path(
+        cwd,
+        &config,
+        AnalysisOptions {
+            explain_exports: Some("./src/components/".to_string()),
+            ..AnalysisOptions::default()
+        },
+    )
+    .unwrap();
+
+    let results = analysis.explain_exports.as_ref().unwrap();
+    let summary = results
+        .iter()
+        .map(|result| {
+            (
+                format!("{}:{}", result.exporting_file, result.symbol),
+                result.status,
+                result
+                    .explanation
+                    .as_ref()
+                    .map(|explanation| {
+                        explanation
+                            .importers_considered
+                            .iter()
+                            .map(|importer| (importer.importer.clone(), importer.reason.code))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        summary,
+        vec![
+            (
+                "src/components/button.ts:Dead".to_string(),
+                ExplainExportStatus::Dead,
+                vec![],
+            ),
+            (
+                "src/components/button.ts:Icon".to_string(),
+                ExplainExportStatus::Alive,
+                vec![(
+                    "src/main.ts".to_string(),
+                    ExplanationReasonCode::NamedImport
+                )],
+            ),
+            (
+                "src/components/button.ts:default".to_string(),
+                ExplainExportStatus::Alive,
+                vec![(
+                    "src/main.ts".to_string(),
+                    ExplanationReasonCode::NamedImport
+                )],
+            ),
+            (
+                "src/components/menu.ts:Menu".to_string(),
+                ExplainExportStatus::Alive,
+                vec![(
+                    "src/main.ts".to_string(),
+                    ExplanationReasonCode::NamespaceMemberAccess
+                )],
+            ),
+        ]
+    );
+    assert!(analysis.explain_export.is_none());
+}
+
+#[test]
+fn explain_exports_rejects_a_path_that_matches_no_project_files() {
+    let tempdir = tempfile::tempdir().unwrap();
+    let cwd = tempdir.path();
+
+    write_file(
+        cwd,
+        "codescythe.json",
+        r#"{
+              "entry": "src/main.ts",
+              "project": "src/**/*.ts"
+            }"#,
+    );
+    write_file(cwd, "src/main.ts", "console.log('entry');\n");
+
+    let config = crate::load_config(cwd, None).unwrap();
+    let error = analyze_path(
+        cwd,
+        &config,
+        AnalysisOptions {
+            explain_exports: Some("src/missing".to_string()),
+            ..AnalysisOptions::default()
+        },
+    )
+    .unwrap_err();
+
+    assert!(
+        error.to_string().contains("matched no project files"),
+        "{error:#}"
+    );
+}
+
+#[test]
+fn explain_exports_rejects_empty_root_slash_and_outside_selectors() {
+    let tempdir = tempfile::tempdir().unwrap();
+    let cwd = tempdir.path();
+
+    write_file(
+        cwd,
+        "codescythe.json",
+        r#"{
+              "entry": "src/main.ts",
+              "project": "src/**/*.ts"
+            }"#,
+    );
+    write_file(cwd, "src/main.ts", "export const a = 1;
+");
+
+    let config = crate::load_config(cwd, None).unwrap();
+    for bad in ["", "   ", "/", "../outside"] {
+        let error = analyze_path(
+            cwd,
+            &config,
+            AnalysisOptions {
+                explain_exports: Some(bad.to_string()),
+                ..AnalysisOptions::default()
+            },
+        )
+        .unwrap_err();
+        assert!(
+            error.to_string().contains("must not be empty")
+                || error.to_string().contains("outside project root"),
+            "selector {bad:?} produced unexpected error: {error:#}"
+        );
+    }
+}
+
+#[test]
+fn explain_exports_supports_single_file_root_and_unparseable_files() {
+    let tempdir = tempfile::tempdir().unwrap();
+    let cwd = tempdir.path();
+
+    write_file(
+        cwd,
+        "codescythe.json",
+        r#"{
+              "entry": "src/main.ts",
+              "project": "src/**/*.ts"
+            }"#,
+    );
+    write_file(
+        cwd,
+        "src/main.ts",
+        "import { used } from './util';
+console.log(used);
+",
+    );
+    write_file(cwd, "src/util.ts", "export const used = 1;
+");
+    write_file(cwd, "src/broken.ts", "export const = ;;;
+");
+
+    let config = crate::load_config(cwd, None).unwrap();
+
+    // Single-file selector with internal normalization
+    let single = analyze_path(
+        cwd,
+        &config,
+        AnalysisOptions {
+            explain_exports: Some("src/foo/../util.ts".to_string()),
+            ..AnalysisOptions::default()
+        },
+    )
+    .unwrap();
+    let single_results = single.explain_exports.as_ref().unwrap();
+    assert_eq!(single_results.len(), 1);
+    assert_eq!(single_results[0].exporting_file, "src/util.ts");
+    assert_eq!(single_results[0].symbol, "used");
+    assert_eq!(single_results[0].status, ExplainExportStatus::Alive);
+
+    // Root '.' selector includes the unparseable file under symbol '*'
+    let all = analyze_path(
+        cwd,
+        &config,
+        AnalysisOptions {
+            explain_exports: Some(".".to_string()),
+            ..AnalysisOptions::default()
+        },
+    )
+    .unwrap();
+    let broken = all
+        .explain_exports
+        .as_ref()
+        .unwrap()
+        .iter()
+        .find(|result| result.exporting_file == "src/broken.ts")
+        .expect("unparseable file should be reported");
+    assert_eq!(broken.symbol, "*");
+    assert_eq!(broken.status, ExplainExportStatus::FileUnused);
+    assert_eq!(broken.reason.code, ExplanationReasonCode::FileUnparseable);
+}
+
+#[test]
 fn only_import_meta_glob_marks_globbed_files_reachable() {
     let tempdir = tempfile::tempdir().unwrap();
     let cwd = tempdir.path();

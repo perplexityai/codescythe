@@ -314,6 +314,7 @@ mod tests {
                 source_alias_ignore_warnings: Vec::new(),
                 internal_exports_used_by_tests: Vec::new(),
                 explain_export: None,
+                explain_exports: None,
             },
         )
         .unwrap();
@@ -501,6 +502,7 @@ mod tests {
                 source_alias_ignore_warnings: Vec::new(),
                 internal_exports_used_by_tests: Vec::new(),
                 explain_export: None,
+                explain_exports: None,
             },
             false,
         )

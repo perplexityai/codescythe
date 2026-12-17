@@ -955,6 +955,61 @@ fn cli_explains_exports_and_doctors_config() {
         "#workspace/frontend/**"
     );
 
+    // Bulk explanations are a report, so dead exports must not fail the run.
+    let bulk_output = Command::new(&cli)
+        .args([
+            "-C",
+            path_arg(&fixture),
+            "--json",
+            "--explain-exports",
+            "src/",
+        ])
+        .output()
+        .expect("failed to run codescythe bulk explain");
+    assert_eq!(
+        bulk_output.status.code(),
+        Some(0),
+        "{}",
+        output_text(&bulk_output)
+    );
+    let bulk: Value =
+        serde_json::from_slice(&bulk_output.stdout).expect("bulk explain stdout should be JSON");
+    let statuses = bulk["explainExports"]
+        .as_array()
+        .expect("explainExports should be an array")
+        .iter()
+        .map(|result| {
+            format!(
+                "{}:{}={}",
+                result["exportingFile"].as_str().unwrap(),
+                result["symbol"].as_str().unwrap(),
+                result["status"].as_str().unwrap()
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        statuses,
+        ["src/module.ts:dead=dead", "src/module.ts:used=alive"]
+    );
+
+    // --fix must conflict with --explain-exports rather than mutating files.
+    let conflict_output = Command::new(&cli)
+        .args([
+            "-C",
+            path_arg(&fixture),
+            "--fix",
+            "--explain-exports",
+            "src/",
+        ])
+        .output()
+        .expect("failed to run codescythe conflict check");
+    assert_eq!(conflict_output.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&conflict_output.stderr).contains("cannot be used with"),
+        "{}",
+        output_text(&conflict_output)
+    );
+
     let doctor_output = Command::new(&cli)
         .args(["doctor", "-C", path_arg(&fixture), "--json"])
         .output()
