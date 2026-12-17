@@ -1885,6 +1885,106 @@ fn explain_exports_rejects_a_path_that_matches_no_project_files() {
 }
 
 #[test]
+fn explain_exports_rejects_empty_root_slash_and_outside_selectors() {
+    let tempdir = tempfile::tempdir().unwrap();
+    let cwd = tempdir.path();
+
+    write_file(
+        cwd,
+        "codescythe.json",
+        r#"{
+              "entry": "src/main.ts",
+              "project": "src/**/*.ts"
+            }"#,
+    );
+    write_file(cwd, "src/main.ts", "export const a = 1;
+");
+
+    let config = crate::load_config(cwd, None).unwrap();
+    for bad in ["", "   ", "/", "../outside"] {
+        let error = analyze_path(
+            cwd,
+            &config,
+            AnalysisOptions {
+                explain_exports: Some(bad.to_string()),
+                ..AnalysisOptions::default()
+            },
+        )
+        .unwrap_err();
+        assert!(
+            error.to_string().contains("must not be empty")
+                || error.to_string().contains("outside project root"),
+            "selector {bad:?} produced unexpected error: {error:#}"
+        );
+    }
+}
+
+#[test]
+fn explain_exports_supports_single_file_root_and_unparseable_files() {
+    let tempdir = tempfile::tempdir().unwrap();
+    let cwd = tempdir.path();
+
+    write_file(
+        cwd,
+        "codescythe.json",
+        r#"{
+              "entry": "src/main.ts",
+              "project": "src/**/*.ts"
+            }"#,
+    );
+    write_file(
+        cwd,
+        "src/main.ts",
+        "import { used } from './util';
+console.log(used);
+",
+    );
+    write_file(cwd, "src/util.ts", "export const used = 1;
+");
+    write_file(cwd, "src/broken.ts", "export const = ;;;
+");
+
+    let config = crate::load_config(cwd, None).unwrap();
+
+    // Single-file selector with internal normalization
+    let single = analyze_path(
+        cwd,
+        &config,
+        AnalysisOptions {
+            explain_exports: Some("src/foo/../util.ts".to_string()),
+            ..AnalysisOptions::default()
+        },
+    )
+    .unwrap();
+    let single_results = single.explain_exports.as_ref().unwrap();
+    assert_eq!(single_results.len(), 1);
+    assert_eq!(single_results[0].exporting_file, "src/util.ts");
+    assert_eq!(single_results[0].symbol, "used");
+    assert_eq!(single_results[0].status, ExplainExportStatus::Alive);
+
+    // Root '.' selector includes the unparseable file under symbol '*'
+    let all = analyze_path(
+        cwd,
+        &config,
+        AnalysisOptions {
+            explain_exports: Some(".".to_string()),
+            ..AnalysisOptions::default()
+        },
+    )
+    .unwrap();
+    let broken = all
+        .explain_exports
+        .as_ref()
+        .unwrap()
+        .iter()
+        .find(|result| result.exporting_file == "src/broken.ts")
+        .expect("unparseable file should be reported");
+    assert_eq!(broken.symbol, "*");
+    assert_eq!(broken.status, ExplainExportStatus::FileUnused);
+    assert_eq!(broken.reason.code, ExplanationReasonCode::FileUnparseable);
+}
+
+#[test]
 fn only_import_meta_glob_marks_globbed_files_reachable() {
     let tempdir = tempfile::tempdir().unwrap();
     let cwd = tempdir.path();

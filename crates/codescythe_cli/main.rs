@@ -37,11 +37,11 @@ struct Args {
     #[arg(long)]
     verbose: bool,
 
-    #[arg(long)]
+    #[arg(long, conflicts_with = "fix")]
     explain_export: Option<String>,
 
     /// Explain every export of every project file at or under PATH in one analysis pass
-    #[arg(long, value_name = "PATH", conflicts_with = "explain_export")]
+    #[arg(long, value_name = "PATH", conflicts_with_all = ["explain_export", "fix"])]
     explain_exports: Option<String>,
 }
 

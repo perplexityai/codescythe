@@ -26,7 +26,7 @@ pub use resolver::{
 use discovery::{discover_entry_files, discover_project_files, discover_test_file_indexes};
 use explain::{
     add_export_explanations, build_export_usage_index, explain_exports_under,
-    explain_requested_export,
+    explain_requested_export, select_files_under,
 };
 use graph::{
     discover_live_test_support_files, discover_removable_test_files, internal_export_target,
@@ -1025,6 +1025,20 @@ pub fn analyze_path(
     effective_used_files.extend(live_test_support_files.iter().copied());
     let internal_exports_used_by_tests = internal_test_usages_report(&files, internal_test_usages);
 
+    let explain_exports_matched = if let Some(selector) = &options.explain_exports {
+        Some(select_files_under(&files, selector)?)
+    } else {
+        None
+    };
+
+    let usage_target_filter = if !options.verbose && options.explain_export.is_none() {
+        explain_exports_matched
+            .as_ref()
+            .map(|matched| matched.iter().map(|(_, index)| *index).collect::<HashSet<_>>())
+    } else {
+        None
+    };
+
     let export_usage = profile.time("build export usage explanations", || {
         if options.verbose || options.explain_export.is_some() || options.explain_exports.is_some()
         {
@@ -1034,6 +1048,7 @@ pub fn analyze_path(
                 &effective_used_files,
                 &entry_indexes,
                 &test_file_indexes,
+                usage_target_filter.as_ref(),
             )?))
         } else {
             Ok(None)
@@ -1070,9 +1085,9 @@ pub fn analyze_path(
     })?;
 
     let explain_exports = profile.time("explain exports under path", || {
-        if let Some(selector) = &options.explain_exports {
+        if let Some(matched) = &explain_exports_matched {
             Ok(Some(explain_exports_under(
-                selector,
+                matched,
                 &mut files,
                 &issues,
                 &effective_used_files,

@@ -992,6 +992,24 @@ fn cli_explains_exports_and_doctors_config() {
         ["src/module.ts:dead=dead", "src/module.ts:used=alive"]
     );
 
+    // --fix must conflict with --explain-exports rather than mutating files.
+    let conflict_output = Command::new(&cli)
+        .args([
+            "-C",
+            path_arg(&fixture),
+            "--fix",
+            "--explain-exports",
+            "src/",
+        ])
+        .output()
+        .expect("failed to run codescythe conflict check");
+    assert_eq!(conflict_output.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&conflict_output.stderr).contains("cannot be used with"),
+        "{}",
+        output_text(&conflict_output)
+    );
+
     let doctor_output = Command::new(&cli)
         .args(["doctor", "-C", path_arg(&fixture), "--json"])
         .output()
