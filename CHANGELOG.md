@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/perplexityai/codescythe/compare/codescythe_cli_v0.12.0...codescythe_cli_v0.13.0) (2026-12-17)
+
+
+### Features
+
+* **cli:** add --explain-exports for bulk export explanations ([#143](https://github.com/perplexityai/codescythe/issues/143)) ([1de4a43](https://github.com/perplexityai/codescythe/commit/1de4a43c889e75fb0e332b3df7e2c3d2f461050a))
+
 ## [0.12.0](https://github.com/perplexityai/codescythe/compare/codescythe_cli_v0.11.5...codescythe_cli_v0.12.0) (2026-12-10)
 
 
