@@ -13,7 +13,7 @@ case "${1:-}" in
     install_node
     set -euo pipefail
 
-    version="$(jq -r '.versions[-1]' bcr/modules/codescythe/metadata.json)"
+    version="$(node -p 'require("./bcr/modules/codescythe/metadata.json").versions.at(-1)')"
     module="bcr/modules/codescythe/$version"
     cmp "$module/MODULE.bazel" "$module/overlay/MODULE.bazel"
 
