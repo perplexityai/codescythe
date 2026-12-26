@@ -43,7 +43,10 @@ jobs:
         path: "${{ env.CI_CACHE_DIR }}"
         key: codescythe-${{ runner.os }}-browser-oss-8-5-0-${{ github.run_id }}-${{
           github.run_attempt }}
-        restore-keys: codescythe-${{ runner.os }}-browser-oss-8-5-0-
+        # Release builds already hold the shared toolchain downloads.
+        restore-keys: |
+          codescythe-${{ runner.os }}-browser-oss-8-5-0-
+          codescythe-${{ runner.os }}-release-build-
     - name: Allow user namespaces on the disposable runner
       run: |
         if [[ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then

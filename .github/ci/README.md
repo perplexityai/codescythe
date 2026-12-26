@@ -13,7 +13,8 @@ or any BuildBuddy action fails or is missing. It waits up to 90 minutes for
 BuildBuddy. After rerunning a failed BuildBuddy action, rerun the failed GitHub
 Actions jobs too.
 
-GitHub Actions Bazel caches are isolated by job and platform. Bazel 9 repository
+GitHub Actions Bazel caches are isolated by job and platform. Browser tests fall
+back to the release-build cache for toolchain downloads. Bazel 9 repository
 contents caches stay disabled because LLVM repositories can retain absolute
 symlinks.
 
