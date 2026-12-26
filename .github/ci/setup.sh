@@ -44,9 +44,14 @@ download_verified() {
   fi
 }
 
-download_verified "https://github.com/bazelbuild/bazelisk/releases/download/v1.29.0/bazelisk-$platform" \
-  "$CI_CACHE_DIR/bin/bazelisk-real" "$bazelisk_sha"
-chmod +x "$CI_CACHE_DIR/bin/bazelisk-real"
+if [[ -n "${BUILDBUDDY_ARTIFACTS_DIRECTORY:-}" ]]; then
+  # BuildBuddy puts a bazel wrapper on PATH that adds credentials and result URLs.
+  ln -sfn "$(command -v bazel)" "$CI_CACHE_DIR/bin/bazelisk-real"
+else
+  download_verified "https://github.com/bazelbuild/bazelisk/releases/download/v1.29.0/bazelisk-$platform" \
+    "$CI_CACHE_DIR/bin/bazelisk-real" "$bazelisk_sha"
+  chmod +x "$CI_CACHE_DIR/bin/bazelisk-real"
+fi
 cat > "$CI_CACHE_DIR/bin/bazelisk" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -65,9 +70,17 @@ case "$command" in
     if [[ "${USE_BAZEL_VERSION%%.*}" -ge 9 ]]; then
       contents_cache=(--repo_contents_cache=)
     fi
+    cache=("--disk_cache=$CI_CACHE_DIR/disk/$USE_BAZEL_VERSION")
+    if [[ -n "${BUILDBUDDY_ARTIFACTS_DIRECTORY:-}" ]]; then
+      cache=(--remote_cache=grpcs://remote.buildbuddy.io --remote_cache_compression)
+      # Only post-merge builds may write the cache that main reads.
+      if [[ "${GIT_PR_NUMBER:-}" != 0 || "${GIT_BRANCH:-}" != main ]]; then
+        cache+=(--remote_instance_name=pr)
+      fi
+    fi
     exec "$CI_CACHE_DIR/bin/bazelisk-real" ${startup[@]+"${startup[@]}"} "$command" \
       --repository_cache="$CI_CACHE_DIR/repository" \
-      --disk_cache="$CI_CACHE_DIR/disk/$USE_BAZEL_VERSION" ${contents_cache[@]+"${contents_cache[@]}"} "$@"
+      "${cache[@]}" ${contents_cache[@]+"${contents_cache[@]}"} "$@"
     ;;
   *) exec "$CI_CACHE_DIR/bin/bazelisk-real" ${startup[@]+"${startup[@]}"} "$command" "$@" ;;
 esac
