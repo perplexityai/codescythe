@@ -1,0 +1,48 @@
+# The GitHub Actions `CI` check waits for every action listed here.
+actions:
+  - name: Test Rust
+    os: linux
+    arch: amd64
+    container_image: ubuntu-24.04
+    resource_requests:
+      cpu: 8
+      memory: 16GB
+      disk: 64GB
+    timeout: 1h
+    triggers: &triggers
+      push:
+        branches: [main, "gh-readonly-queue/*"]
+      pull_request:
+        branches: ["*"]
+    env:
+      USE_BAZEL_VERSION: 8.5.0
+    steps:
+      - run: bash .github/ci/run.sh native
+  - name: Functional tests
+    os: linux
+    arch: amd64
+    container_image: ubuntu-24.04
+    resource_requests:
+      cpu: 8
+      memory: 16GB
+      disk: 64GB
+    timeout: 1h
+    triggers: *triggers
+    env:
+      USE_BAZEL_VERSION: 8.5.0
+    steps:
+      - run: bash .github/ci/run.sh functional
+  - name: Validate BCR overlay (Linux AMD64)
+    os: linux
+    arch: amd64
+    container_image: ubuntu-24.04
+    resource_requests:
+      cpu: 8
+      memory: 16GB
+      disk: 64GB
+    timeout: 1h
+    triggers: *triggers
+    env:
+      USE_BAZEL_VERSION: 8.5.0
+    steps:
+      - run: bash .github/ci/run.sh bcr

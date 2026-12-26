@@ -43,6 +43,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      statuses: read
     needs: gate
   verify:
     name: Verify ${{ matrix.name }}

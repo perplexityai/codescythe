@@ -1,13 +1,21 @@
 # CI
 
-GitHub Actions runs the previous Buildkite test matrix, examples, cross-builds,
-and native artifact smoke tests. `CI` fails if any job fails or skips.
+BuildBuddy Workflows runs the Rust tests, functional tests and Linux BCR overlay
+check from [`buildbuddy.yaml`](../../buildbuddy.yaml). BuildBuddy supplies its own
+credentials, so the repository stores no BuildBuddy keys. Actions run on the
+workflow runner and share results through BuildBuddy's remote cache. Pull
+requests and merge queues use a separate cache from `main`.
 
-Artifacts stay inside one workflow run. Smoke jobs verify the commit, run attempt,
-repository, platform, and SHA-256 before executing downloaded binaries.
+GitHub Actions runs hook checks, the macOS BCR check, CLI cross-builds and native
+artifact smokes. Smoke jobs verify the commit, run attempt, repository, platform
+and SHA-256 before executing downloaded binaries. `CI` fails if any of these jobs
+or any BuildBuddy action fails or is missing. It waits up to 90 minutes for
+BuildBuddy. After rerunning a failed BuildBuddy action, rerun the failed GitHub
+Actions jobs too.
 
-Bazel caches are isolated by job and platform. Bazel 9 repository contents caches
-stay disabled because LLVM repositories can retain absolute symlinks.
+GitHub Actions Bazel caches are isolated by job and platform. Bazel 9 repository
+contents caches stay disabled because LLVM repositories can retain absolute
+symlinks.
 
 Releases require successful main CI at the exact tagged commit. Publishing stays
-in GitHub Actions; no Buildkite credentials or staged assets are required.
+in GitHub Actions; no BuildBuddy credentials or staged assets are required.
