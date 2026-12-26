@@ -7,7 +7,12 @@ case "${1:-}" in
     bazel test //... --build_tests_only --test_tag_filters=-functional_test
     ;;
   functional)
-    bazel test //... --build_tests_only --test_tag_filters=functional_test
+    # The browser suite needs user namespaces; GitHub Actions runs it.
+    bazel test --build_tests_only --test_tag_filters=functional_test -- \
+      //... -//docs:docs_e2e_test
+    ;;
+  browser)
+    bazel test //docs:docs_e2e_test
     ;;
   bcr)
     install_node

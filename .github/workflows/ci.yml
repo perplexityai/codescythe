@@ -26,6 +26,33 @@ env:
   CI_RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
     github.run_id }}"
 jobs:
+  browser-oss-8-5-0:
+    name: Browser tests
+    runs-on: ubuntu-24.04-16core
+    timeout-minutes: 60
+    env:
+      USE_BAZEL_VERSION: 8.5.0
+      CI_CACHE_DIR: "/tmp/oss-ci"
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      with:
+        fetch-depth: 0
+        ref: "${{ inputs.ref || github.sha }}"
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: "${{ env.CI_CACHE_DIR }}"
+        key: codescythe-${{ runner.os }}-browser-oss-8-5-0-${{ github.run_id }}-${{
+          github.run_attempt }}
+        restore-keys: codescythe-${{ runner.os }}-browser-oss-8-5-0-
+    - name: Allow user namespaces on the disposable runner
+      run: |
+        if [[ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        fi
+      shell: bash
+    - name: Run checks
+      run: bash .github/ci/run.sh browser
+      shell: bash
   bcr-oss_darwin_arm64-8-5-0:
     name: Validate BCR overlay (macOS ARM64)
     runs-on: macos-15
@@ -174,6 +201,7 @@ jobs:
     if: "${{ always() }}"
     needs:
     - buildbuddy
+    - browser-oss-8-5-0
     - bcr-oss_darwin_arm64-8-5-0
     - verify-hooks
     - release-build
